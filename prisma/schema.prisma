@@ -1,0 +1,103 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Enums
+enum Role {
+  OWNER
+  TEACHER
+  STUDENT
+  STAFF
+}
+
+enum FeeType {
+  MONTHLY
+  LUMP_SUM
+}
+
+enum PaymentMethod {
+  ONLINE
+  CASH
+}
+
+// Models
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String?   @unique
+  password      String?   // For email/pwd login
+  image         String?
+  role          Role      @default(STUDENT)
+  designation   String?   // Custom designation for staff
+  standard      String?   // For students
+  grade         String?   // For students
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  taughtClasses Class[]   @relation("TeacherClasses")
+  attendances   Attendance[]
+  fees          Fee[]
+  reviewsGiven  Review[]  @relation("Reviewer")
+  reviewsReceived Review[] @relation("Reviewed")
+}
+
+model Class {
+  id          String   @id @default(cuid())
+  topic       String
+  date        DateTime @default(now())
+  durationMins Int
+  teacherId   String
+  teacher     User     @relation("TeacherClasses", fields: [teacherId], references: [id])
+  
+  attendances Attendance[]
+  reviews     Review[]
+}
+
+model Attendance {
+  id          String   @id @default(cuid())
+  date        DateTime @default(now())
+  present     Boolean  @default(false)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  classId     String?
+  class       Class?   @relation(fields: [classId], references: [id])
+  
+  @@unique([userId, date, classId])
+}
+
+model Fee {
+  id            String       @id @default(cuid())
+  amount        Float
+  feeType       FeeType
+  paymentMethod PaymentMethod?
+  isPaid        Boolean      @default(false)
+  dueDate       DateTime?
+  paidDate      DateTime?
+  studentId     String
+  student       User         @relation(fields: [studentId], references: [id])
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  rating      Int
+  comment     String?
+  classId     String
+  class       Class    @relation(fields: [classId], references: [id])
+  reviewerId  String
+  reviewer    User     @relation("Reviewer", fields: [reviewerId], references: [id])
+  reviewedId  String
+  reviewed    User     @relation("Reviewed", fields: [reviewedId], references: [id])
+  createdAt   DateTime @default(now())
+}
