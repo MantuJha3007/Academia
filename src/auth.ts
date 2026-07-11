@@ -29,23 +29,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
-        
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string }
-        });
-
-        if (!user || !user.password) return null;
-
-        const isPasswordValid = await bcrypt.compare(credentials.password as string, user.password);
-
-        if (!isPasswordValid) return null;
-
+        // MOCK LOGIN: Accept any credentials
         return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
+          id: "mock-user-id-123",
+          email: credentials?.email as string || "owner@example.com",
+          name: "Mock Owner",
+          role: "OWNER",
         }
       }
     }),
@@ -58,17 +47,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
       async authorize(credentials) {
         // Mock OTP validation for development: "123456"
-        if (credentials?.otp === "123456" && credentials?.email) {
-          const user = await prisma.user.findUnique({
-            where: { email: credentials.email as string }
-          });
-          if (user) {
-            return {
-              id: user.id,
-              email: user.email,
-              name: user.name,
-              role: user.role,
-            }
+        if (credentials?.otp === "123456") {
+          return {
+            id: "mock-user-id-123",
+            email: credentials?.email as string || "owner@example.com",
+            name: "Mock Owner",
+            role: "OWNER",
           }
         }
         return null;
