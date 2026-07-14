@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🏫 Welcome to Our School App! (AcademiaTrack)
 
-## Getting Started
+Imagine this app is like a big digital school building. Let me show you around and explain how everything works, just like I would explain it to my 5-year-old friend! 🎈
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## 🚪 How Does the "Routing" Work?
+Routing is just a fancy word for **"How do I go to different rooms in the app?"**
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Think of the `src/app` folder as the **main hallway** of our school. Every folder inside it is a different **room**. The name of the folder is the name on the door! 
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- If you go to the front door `http://localhost:3000/`, you are looking at `src/app/page.tsx`. This is the **Front Gate**!
+- If you walk to the `login` room `http://localhost:3000/login`, you are looking at `src/app/login/page.tsx`. This is where you show your ID card.
+- If you go to the `owner` room `http://localhost:3000/owner`, you are looking at `src/app/owner/page.tsx`. This is the Principal's Office!
+- If you go to `http://localhost:3000/student`, you are looking at `src/app/student/page.tsx`. This is the Student's Desk!
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+*Whenever you see a file named `page.tsx` inside a folder, that is the visible page you see on your screen when you visit that URL!*
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## 📁 What is in the Files? (The Magic Boxes)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Here is a list of the important folders and what kind of toys (code) are kept inside them:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 1. The `src/app` Box 🖥️
+This box holds all the screens you can see.
+- **`page.tsx`**: The main welcome screen.
+- **`login/page.tsx`**: The screen where people type their email and password.
+- **`owner/page.tsx`**: The dashboard for the big boss (owner) to see money and students.
+- **`student/page.tsx`**: The screen for students to see their attendance.
+- **`teacher/page.tsx`**: The screen for teachers to see their classes.
+- **`api/`**: This is a secret back-room! It doesn't have screens. Instead, it has computers that talk to the database (like checking if a password is correct).
 
-## Deploy on Vercel
+### 2. The `src/components` Box 🧱
+Think of components as **Lego pieces**. Instead of building a new button from scratch every time, we build one Lego Button and use it everywhere!
+- **`ui/Button.tsx`**: A clickable button Lego piece.
+- **`ui/Input.tsx`**: A typing box Lego piece.
+- **`ui/Card.tsx`**: A nice little box to put information in.
+- **`ui/Sidebar.tsx`**: The menu that sits on the side of the screen.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 3. The `src/models` Box 🗄️
+This is our **Filing Cabinet** where we tell our database (MongoDB) what our papers should look like.
+- **`User.ts`**: A rule that says "Every user must have a name, email, and a role (like Student or Teacher)."
+- **`Class.ts`**: A rule for what a class looks like.
+- **`Fee.ts`**: A rule for money and payments.
+- **`Attendance.ts`**: A rule for checking who came to school today.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 4. The `src/lib` Box 🛠️
+This is our **Toolbox**. 
+- **`mongoose.ts`**: The special tool we use to connect our app to the MongoDB database (so they can talk to each other).
+- **`email.ts`**: The tool we use to send welcome emails to new people.
+
+### 5. `src/auth.ts` 🔐
+This is our **Security Guard**. It stands at the door and checks everyone's passwords and OTPs to make sure they are allowed to come inside.
+
+---
+
+## 🚀 How to Start the App!
+
+If you want to turn on the school and play with it:
+1. Open your terminal (the black typing screen).
+2. Type `npm run dev` and press Enter.
+3. Open your web browser and go to `http://localhost:3000`.
+
+Have fun exploring! 🎒✨

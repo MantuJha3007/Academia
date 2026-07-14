@@ -1,8 +1,7 @@
 import NextAuth, { type DefaultSession } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
 import bcrypt from "bcrypt"
-import prisma from "./lib/prisma"
-import { Role } from "@prisma/client"
+import { Role } from "./models/User"
 
 // Extend NextAuth types
 declare module "next-auth" {
@@ -19,6 +18,9 @@ declare module "next-auth" {
   }
 }
 
+import dbConnect from "@/lib/mongoose";
+import User from "@/models/User";
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     CredentialsProvider({
@@ -29,13 +31,26 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        // MOCK LOGIN: Accept any credentials
+        if (!credentials?.email || !credentials?.password) return null;
+
+        await dbConnect();
+        const user = await User.findOne({ email: credentials.email });
+
+        if (!user || !user.password) return null;
+
+        const isValidPassword = await bcrypt.compare(
+          credentials.password as string,
+          user.password
+        );
+
+        if (!isValidPassword) return null;
+
         return {
-          id: "mock-user-id-123",
-          email: credentials?.email as string || "owner@example.com",
-          name: "Mock Owner",
-          role: "OWNER",
-        }
+          id: user._id.toString(),
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        };
       }
     }),
     CredentialsProvider({
@@ -48,11 +63,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       async authorize(credentials) {
         // Mock OTP validation for development: "123456"
         if (credentials?.otp === "123456") {
+          const email = (credentials?.email as string || "owner@example.com").toLowerCase();
+          let role = Role.OWNER;
+          if (email.includes("student")) role = Role.STUDENT;
+          else if (email.includes("teacher")) role = Role.TEACHER;
+
           return {
-            id: "mock-user-id-123",
-            email: credentials?.email as string || "owner@example.com",
-            name: "Mock Owner",
-            role: "OWNER",
+            id: `mock-${role.toLowerCase()}-id`,
+            email: email,
+            name: `Mock ${role}`,
+            role: role,
           }
         }
         return null;

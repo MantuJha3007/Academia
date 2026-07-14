@@ -1,12 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const searchParams = useSearchParams();
+  const roleParam = searchParams.get("role");
+
+  // Determine display text based on URL
+  const roleDisplay = roleParam === "owner" ? " as Owner" 
+                    : roleParam === "teacher" ? " as Teacher" 
+                    : roleParam === "student" ? " as Student" 
+                    : "";
+
+  const [email, setEmail] = useState(roleParam ? `${roleParam}@example.com` : "");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [useOtp, setUseOtp] = useState(false);
@@ -113,7 +122,7 @@ export default function LoginPage() {
             <span style={{ fontWeight: 700, fontSize: '1.1rem', color: '#141410' }}>AcademiaTrack</span>
           </div>
 
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#141410', marginBottom: '0.25rem', letterSpacing: '-0.02em' }}>Sign in</h1>
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#141410', marginBottom: '0.25rem', letterSpacing: '-0.02em', textTransform: 'capitalize' }}>Sign in{roleDisplay}</h1>
           <p style={{ color: '#787860', fontSize: '0.875rem', marginBottom: '1.75rem' }}>Enter your credentials to continue.</p>
 
           {error && (
@@ -197,6 +206,14 @@ export default function LoginPage() {
         }
       `}</style>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading...</div>}>
+      <LoginContent />
+    </Suspense>
   );
 }
 
