@@ -1,4 +1,7 @@
-import { prisma } from "@/lib/prisma";
+import dbConnect from "@/lib/mongoose";
+import Fee from "@/models/Fee";
+import Attendance from "@/models/Attendance";
+import User from "@/models/User";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -7,20 +10,32 @@ export default async function OwnerDashboard() {
   const session = await auth();
   if (!session || session.user.role !== "OWNER") redirect("/login");
 
-  const totalRevenueData = await prisma.fee.aggregate({ _sum: { amount: true }, where: { isPaid: true } });
-  const totalRevenue = totalRevenueData._sum.amount || 0;
-  const outstandingFeesData = await prisma.fee.aggregate({ _sum: { amount: true }, where: { isPaid: false } });
-  const outstandingFees = outstandingFeesData._sum.amount || 0;
+  await dbConnect();
+
+  const totalRevenueData = await Fee.aggregate([
+    { $match: { isPaid: true } },
+    { $group: { _id: null, amount: { $sum: "$amount" } } }
+  ]);
+  const totalRevenue = totalRevenueData[0]?.amount || 0;
+
+  const outstandingFeesData = await Fee.aggregate([
+    { $match: { isPaid: false } },
+    { $group: { _id: null, amount: { $sum: "$amount" } } }
+  ]);
+  const outstandingFees = outstandingFeesData[0]?.amount || 0;
 
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999);
-  const todaysAttendance = await prisma.attendance.findMany({
-    where: { date: { gte: startOfDay, lte: endOfDay }, present: true },
-    include: { user: { select: { role: true } } },
-  });
-  const studentsPresent = todaysAttendance.filter((a) => a.user?.role === "STUDENT").length;
-  const teachersPresent = todaysAttendance.filter((a) => a.user?.role === "TEACHER").length;
-  const totalUsers = await prisma.user.count({ where: { role: { not: "OWNER" } } });
+  
+  const todaysAttendance = await Attendance.find({
+    date: { $gte: startOfDay, $lte: endOfDay },
+    present: true
+  }).populate('userId', 'role').lean();
+
+  const studentsPresent = todaysAttendance.filter((a: any) => a.userId?.role === "STUDENT").length;
+  const teachersPresent = todaysAttendance.filter((a: any) => a.userId?.role === "TEACHER").length;
+  
+  const totalUsers = await User.countDocuments({ role: { $ne: "OWNER" } });
 
   const metrics = [
     { label: "Total Revenue",      value: `₹${Number(totalRevenue).toLocaleString("en-IN")}`,      emoji: "💰", color: "#f0faf4", accent: "#27ae60", border: "#27ae60" },
@@ -93,10 +108,7 @@ export default async function OwnerDashboard() {
             </div>
             <div style={{ padding: '0.5rem' }}>
               {quickActions.map((a) => (
-                <Link key={a.label} href={a.href} style={{ display: 'block', padding: '0.6rem 0.875rem', borderRadius: 8, color: '#3a3a28', fontSize: '0.85rem', fontWeight: 500, textDecoration: 'none', transition: 'background 0.15s' }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.background = '#f8f7f4'; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.background = 'transparent'; }}
-                >
+                <Link key={a.label} href={a.href} style={{ display: 'block', padding: '0.6rem 0.875rem', borderRadius: 8, color: '#3a3a28', fontSize: '0.85rem', fontWeight: 500, textDecoration: 'none', transition: 'background 0.15s' }}>
                   {a.label}
                 </Link>
               ))}

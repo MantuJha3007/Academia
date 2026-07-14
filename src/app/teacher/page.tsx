@@ -1,8 +1,42 @@
-export default function TeacherDashboard() {
+import dbConnect from "@/lib/mongoose";
+import Class from "@/models/Class";
+import Attendance from "@/models/Attendance";
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+
+export default async function TeacherDashboard() {
+  const session = await auth();
+  if (!session || session.user.role !== "TEACHER") redirect("/login");
+
+  await dbConnect();
+  const teacherId = session.user.id;
+
+  // Calculate classes today
+  const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+  const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999);
+  
+  const classesToday = await Class.countDocuments({
+    teacherId,
+    date: { $gte: startOfDay, $lte: endOfDay }
+  });
+  
+  // Calculate total hours logged (from all classes)
+  const totalDurationData = await Class.aggregate([
+    { $match: { teacherId: teacherId } },
+    { $group: { _id: null, totalMins: { $sum: "$durationMins" } } }
+  ]);
+  const hoursLogged = totalDurationData[0] ? Math.round(totalDurationData[0].totalMins / 60) : 0;
+
+  // Fetch today's classes for the schedule panel
+  const todaysClasses = await Class.find({
+    teacherId,
+    date: { $gte: startOfDay, $lte: endOfDay }
+  }).sort({ date: 1 }).lean();
+
   const stats = [
     {
       label: "Classes Today",
-      value: "3",
+      value: String(classesToday),
       sub: "Scheduled",
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8}>
@@ -15,8 +49,8 @@ export default function TeacherDashboard() {
     },
     {
       label: "Hours Logged",
-      value: "12 hrs",
-      sub: "This week",
+      value: `${hoursLogged} hrs`,
+      sub: "All time",
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -28,7 +62,7 @@ export default function TeacherDashboard() {
     },
     {
       label: "Students",
-      value: "42",
+      value: "0",
       sub: "Enrolled",
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8}>
@@ -41,7 +75,7 @@ export default function TeacherDashboard() {
     },
     {
       label: "Avg. Attendance",
-      value: "88%",
+      value: "0%",
       sub: "Across classes",
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8}>
@@ -61,9 +95,11 @@ export default function TeacherDashboard() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ink-800 tracking-tight">Teacher Dashboard</h1>
-            <p className="text-sm text-ink-400 mt-1">Welcome back! Here's your classroom overview.</p>
+            <p className="text-sm text-ink-400 mt-1">Welcome back, {session.user.name || 'Teacher'}!</p>
           </div>
-          <div className="w-10 h-10 rounded-full bg-board-700 text-chalk-100 flex items-center justify-center font-bold text-lg">T</div>
+          <div className="w-10 h-10 rounded-full bg-board-700 text-chalk-100 flex items-center justify-center font-bold text-lg">
+            {session.user.name ? session.user.name.charAt(0).toUpperCase() : 'T'}
+          </div>
         </div>
 
         {/* Stats */}
@@ -86,12 +122,23 @@ export default function TeacherDashboard() {
             <div className="px-6 py-4 border-b border-chalk-200">
               <h2 className="font-bold text-ink-700">Today's Classes</h2>
             </div>
-            <div className="flex flex-col items-center justify-center py-16 text-ink-300">
-              <svg className="w-12 h-12 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <p className="text-sm text-ink-400">Class schedule coming soon</p>
-            </div>
+            {todaysClasses.length > 0 ? (
+              <div className="divide-y divide-chalk-200">
+                {todaysClasses.map((c: any) => (
+                  <div key={c._id.toString()} className="p-4 hover:bg-chalk-50">
+                    <p className="font-semibold text-ink-800">{c.topic}</p>
+                    <p className="text-sm text-ink-500">{new Date(c.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {c.durationMins} mins</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-16 text-ink-300">
+                <svg className="w-12 h-12 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <p className="text-sm text-ink-400">No classes scheduled today</p>
+              </div>
+            )}
           </div>
           <div className="bg-white rounded-2xl shadow-chalk overflow-hidden">
             <div className="px-6 py-4 border-b border-chalk-200">

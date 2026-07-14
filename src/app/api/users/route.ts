@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import dbConnect from '@/lib/mongoose';
+import User, { Role } from '@/models/User';
 import { hash } from 'bcrypt';
 import { sendWelcomeEmail } from '@/lib/email';
 import { auth } from '@/auth';
-import { Role } from '@prisma/client';
 
 export async function GET(request: Request) {
   try {
@@ -12,29 +12,30 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
+    await dbConnect();
+
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role');
 
-    const users = await prisma.user.findMany({
-      where: {
-        ...(role && { role: role as Role }),
-        role: {
-          not: 'OWNER', // Don't expose owner accounts to general user management table usually, or keep it depending on req. Let's keep it simple.
-        }
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-      },
-      orderBy: {
-        createdAt: 'desc'
-      }
-    });
+    const filter: any = { role: { $ne: 'OWNER' } };
+    if (role) {
+      filter.role = role;
+    }
 
-    return NextResponse.json(users);
+    const users = await User.find(filter)
+      .select('id name email role createdAt')
+      .sort({ createdAt: -1 });
+
+    // Format for client (map _id to id if necessary, though Mongoose usually adds virtual id)
+    const formattedUsers = users.map(u => ({
+      id: u._id.toString(),
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      createdAt: u.createdAt,
+    }));
+
+    return NextResponse.json(formattedUsers);
   } catch (error) {
     console.error('Failed to fetch users:', error);
     return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 });
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
+    await dbConnect();
+
     const body = await request.json();
     const { name, email, role } = body;
 
@@ -56,9 +59,7 @@ export async function POST(request: Request) {
     }
 
     // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
+    const existingUser = await User.findOne({ email });
 
     if (existingUser) {
       return NextResponse.json({ error: 'User with this email already exists' }, { status: 400 });
@@ -68,13 +69,11 @@ export async function POST(request: Request) {
     const defaultPassword = `${role.toLowerCase()}${Math.floor(1000 + Math.random() * 9000)}`;
     const hashedPassword = await hash(defaultPassword, 10);
 
-    const newUser = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        role,
-      },
+    const newUser = await User.create({
+      name,
+      email,
+      password: hashedPassword,
+      role,
     });
 
     // Attempt to send email (don't fail request if email fails)
@@ -83,7 +82,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       message: 'User created successfully',
       user: {
-        id: newUser.id,
+        id: newUser._id.toString(),
         name: newUser.name,
         email: newUser.email,
         role: newUser.role,

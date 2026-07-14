@@ -29,6 +29,14 @@ export default function Home() {
     <div style={{ minHeight: '100vh', backgroundColor: '#f8f7f4', fontFamily: 'var(--font-geist-sans), Inter, system-ui, sans-serif' }}>
 
       {/* NAV */}
+      <style>{`
+        .nav-dropdown { position: relative; display: inline-block; padding-bottom: 0.5rem; margin-bottom: -0.5rem; }
+        .nav-dropdown-content { display: none; position: absolute; right: 0; top: 100%; background-color: #f8f7f4; min-width: 200px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 50; border-radius: 8px; overflow: hidden; }
+        .nav-dropdown-content a { color: #141410; padding: 0.875rem 1rem; text-decoration: none; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; border-bottom: 1px solid #ede9df; transition: background 0.15s; }
+        .nav-dropdown-content a:last-child { border-bottom: none; }
+        .nav-dropdown-content a:hover { background-color: #e5e3d8; }
+        .nav-dropdown:hover .nav-dropdown-content { display: block; }
+      `}</style>
       <nav style={{ backgroundColor: '#0b301e', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 1.5rem', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -37,9 +45,21 @@ export default function Home() {
             </div>
             <span style={{ color: '#f8f7f4', fontWeight: 700, fontSize: '1.1rem', letterSpacing: '-0.02em' }}>AcademiaTrack</span>
           </div>
-          <Link href="/login" style={{ background: '#d69c47', color: '#0b301e', fontWeight: 700, padding: '0.5rem 1.25rem', borderRadius: 8, fontSize: '0.875rem', transition: 'opacity 0.15s' }}>
-            Sign In →
-          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <Link href="/register" style={{ color: '#f8f7f4', fontWeight: 600, fontSize: '0.875rem', textDecoration: 'none', padding: '0.5rem' }}>
+              Register (Owner)
+            </Link>
+            <div className="nav-dropdown">
+              <button style={{ background: '#d69c47', color: '#0b301e', fontWeight: 700, padding: '0.5rem 1.25rem', borderRadius: 8, fontSize: '0.875rem', border: 'none', cursor: 'pointer' }}>
+                Login ▾
+              </button>
+              <div className="nav-dropdown-content">
+                <Link href="/login?role=owner">🏢 Owner</Link>
+                <Link href="/login?role=teacher">🎓 Teacher</Link>
+                <Link href="/login?role=student">📚 Student</Link>
+              </div>
+            </div>
+          </div>
         </div>
       </nav>
 

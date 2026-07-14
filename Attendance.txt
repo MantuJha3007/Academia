@@ -1,8 +1,0 @@
-i want to create an attendance and expense calculator for local tutions in which there will be  three logins one for owner of that tutuion one for teacher and one for student. 
-the owner can add teachers and student and there working people along with there custom designations.
-the owner can add student fees and there information and what will be teachers per hour fees.
-the owner should be able to see which student have paid full fees or they are going to pay monthly if so that particular fees should be divided into months said by the owner and can see the monthly fees is paid online or not.
-the student should be divided according to their standard and in that standard  it should be divided according to there grades.
-in the student section the comprehensive report should be made per month how many days he was present and how many days he was absent how many papers he have given or have not given.
-the teacher can add what he/she thought in particular lecture and mark his attendance and from which time to time he was present in the class.
-as the class is over the students will be able to give review of that particular teacher and overall comprehensive report of teacher will be made at the end of the day and month as well. If the student is gone then the owner can delete that account.
