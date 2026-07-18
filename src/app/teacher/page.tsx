@@ -1,6 +1,6 @@
 import dbConnect from "@/lib/mongoose";
 import Class from "@/models/Class";
-import Attendance from "@/models/Attendance";
+// unused import removed
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 
@@ -120,11 +120,11 @@ export default async function TeacherDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white rounded-2xl shadow-chalk overflow-hidden">
             <div className="px-6 py-4 border-b border-chalk-200">
-              <h2 className="font-bold text-ink-700">Today's Classes</h2>
+              <h2 className="font-bold text-ink-700">Today&apos;s Classes</h2>
             </div>
             {todaysClasses.length > 0 ? (
               <div className="divide-y divide-chalk-200">
-                {todaysClasses.map((c: any) => (
+                {todaysClasses.map((c: { _id: string, topic: string, date: string, durationMins: number }) => (
                   <div key={c._id.toString()} className="p-4 hover:bg-chalk-50">
                     <p className="font-semibold text-ink-800">{c.topic}</p>
                     <p className="text-sm text-ink-500">{new Date(c.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {c.durationMins} mins</p>

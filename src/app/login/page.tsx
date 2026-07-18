@@ -2,7 +2,7 @@
 
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+// Link import removed
 
 function LoginContent() {
   const router = useRouter();
@@ -71,7 +71,6 @@ function LoginContent() {
       } else {
         router.push("/");
       }
-      router.refresh();
     } catch (err) {
       console.error("Login error:", err);
       setError("Something went wrong. Please try again.");

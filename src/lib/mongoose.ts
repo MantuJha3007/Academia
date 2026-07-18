@@ -10,7 +10,8 @@ if (!MONGODB_URI) {
 
 // Global mongoose connection caching for Next.js hot reloading
 declare global {
-  var mongooseConnection: { conn: any; promise: any };
+  // eslint-disable-next-line no-var
+  var mongooseConnection: { conn: typeof mongoose | null; promise: Promise<typeof mongoose> | null };
 }
 
 let cached = global.mongooseConnection;

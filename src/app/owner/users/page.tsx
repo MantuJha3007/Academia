@@ -31,7 +31,10 @@ export default function UsersManagementPage() {
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { fetchUsers(); }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => fetchUsers(), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setSubmitting(true); setError(""); setSuccess(null);

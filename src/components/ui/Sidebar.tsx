@@ -19,7 +19,7 @@ export function Sidebar({ navItems, role }: SidebarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const SidebarContent = () => (
+  const sidebarContentJSX = (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', backgroundColor: '#0b301e', backgroundImage: 'radial-gradient(circle at 2px 2px, rgba(255,255,255,0.06) 1px, transparent 0)', backgroundSize: '20px 20px' }}>
       {/* Logo */}
       <div style={{ padding: '1.5rem', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -90,13 +90,13 @@ export function Sidebar({ navItems, role }: SidebarProps) {
 
       {/* Desktop sidebar */}
       <aside style={{ width: 240, flexShrink: 0, position: 'sticky', top: 0, height: '100vh' }} className="sidebar-desktop">
-        <SidebarContent />
+        {sidebarContentJSX}
       </aside>
 
       {/* Mobile sidebar */}
       {mobileOpen && (
         <aside style={{ position: 'fixed', top: 0, left: 0, width: 240, height: '100vh', zIndex: 55 }}>
-          <SidebarContent />
+          {sidebarContentJSX}
         </aside>
       )}
 

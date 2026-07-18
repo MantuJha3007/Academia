@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongoose';
-import User, { Role } from '@/models/User';
+import User from '@/models/User';
 import { hash } from 'bcrypt';
 import { sendWelcomeEmail } from '@/lib/email';
 import { auth } from '@/auth';
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role');
 
-    const filter: any = { role: { $ne: 'OWNER' } };
+    const filter: Record<string, string | { $ne: string }> = { role: { $ne: 'OWNER' } };
     if (role) {
       filter.role = role;
     }
