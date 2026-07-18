@@ -32,8 +32,8 @@ export default async function OwnerDashboard() {
     present: true
   }).populate('userId', 'role').lean();
 
-  const studentsPresent = todaysAttendance.filter((a: any) => a.userId?.role === "STUDENT").length;
-  const teachersPresent = todaysAttendance.filter((a: any) => a.userId?.role === "TEACHER").length;
+  const studentsPresent = todaysAttendance.filter((a: { userId?: { role?: string } }) => a.userId?.role === "STUDENT").length;
+  const teachersPresent = todaysAttendance.filter((a: { userId?: { role?: string } }) => a.userId?.role === "TEACHER").length;
   
   const totalUsers = await User.countDocuments({ role: { $ne: "OWNER" } });
 
@@ -57,7 +57,7 @@ export default async function OwnerDashboard() {
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '2rem' }}>
         <div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#141410', letterSpacing: '-0.02em', marginBottom: 4 }}>Owner Dashboard</h1>
-          <p style={{ color: '#787860', fontSize: '0.875rem' }}>Welcome back! Here's what's happening today.</p>
+          <p style={{ color: '#787860', fontSize: '0.875rem' }}>Welcome back! Here&apos;s what&apos;s happening today.</p>
         </div>
         <Link href="/owner/users" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#1a6e47', color: '#fff', fontWeight: 700, padding: '0.625rem 1.25rem', borderRadius: 10, fontSize: '0.875rem', textDecoration: 'none', boxShadow: '0 2px 8px rgba(26,110,71,0.25)' }}>
           👥 Manage Users

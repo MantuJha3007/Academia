@@ -107,7 +107,7 @@ export default function Home() {
       <section id="features" style={{ maxWidth: 1100, margin: '0 auto', padding: '5rem 1.5rem' }}>
         <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
           <h2 style={{ color: '#141410', fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', fontWeight: 800, marginBottom: '0.75rem' }}>
-            Everything you need, nothing you don't.
+            Everything you need, nothing you don&apos;t.
           </h2>
           <p style={{ color: '#787860', fontSize: '1.05rem', maxWidth: 480, margin: '0 auto' }}>
             Powerful tools designed specifically for educators and institution owners.
@@ -138,7 +138,7 @@ export default function Home() {
             Join hundreds of educators already using AcademiaTrack.
           </p>
           <Link href="/login" style={{ background: '#d69c47', color: '#0b301e', fontWeight: 800, padding: '0.875rem 2rem', borderRadius: 12, fontSize: '1rem', display: 'inline-flex', alignItems: 'center', gap: 8, boxShadow: '0 4px 20px rgba(214,156,71,0.35)' }}>
-            Start Now — It's Free →
+            Start Now — It&apos;s Free →
           </Link>
         </div>
       </section>

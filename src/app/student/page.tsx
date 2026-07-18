@@ -115,7 +115,7 @@ export default async function StudentDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white rounded-2xl shadow-chalk overflow-hidden">
             <div className="px-6 py-4 border-b border-chalk-200">
-              <h2 className="font-bold text-ink-700">Today's Schedule</h2>
+              <h2 className="font-bold text-ink-700">Today&apos;s Schedule</h2>
             </div>
             <div className="flex flex-col items-center justify-center py-16 text-ink-300">
               <svg className="w-12 h-12 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -140,7 +140,7 @@ export default async function StudentDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-chalk-200 text-sm">
-                    {feeHistory.map((f: any) => (
+                    {feeHistory.map((f: { _id: string, amount: number, feeType: string, isPaid: boolean, dueDate?: string }) => (
                       <tr key={f._id.toString()} className="hover:bg-chalk-50">
                         <td className="p-4 font-semibold text-ink-700">₹{f.amount.toLocaleString("en-IN")}</td>
                         <td className="p-4 text-ink-500">{f.feeType}</td>
