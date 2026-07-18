@@ -2,6 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Remove unwanted default page spacing */
+html,
+body {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Hide scrollbar while keeping scrolling */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
 /* ============================================================
    CLASSROOM THEME — CSS Custom Properties
    ============================================================ */
