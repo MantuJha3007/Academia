@@ -1,6 +1,5 @@
 import dbConnect from "@/lib/mongoose";
 import Class from "@/models/Class";
-// unused import removed
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 
@@ -33,123 +32,75 @@ export default async function TeacherDashboard() {
     date: { $gte: startOfDay, $lte: endOfDay }
   }).sort({ date: 1 }).lean();
 
-  const stats = [
-    {
-      label: "Classes Today",
-      value: String(classesToday),
-      sub: "Scheduled",
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-        </svg>
-      ),
-      iconBg: "bg-primary/10 text-primary",
-      border: "border-l-4 border-primary",
-      value_color: "text-primary",
-    },
-    {
-      label: "Hours Logged",
-      value: `${hoursLogged} hrs`,
-      sub: "All time",
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-      iconBg: "bg-accent/10 text-accent",
-      border: "border-l-4 border-accent",
-      value_color: "text-ink-800",
-    },
-    {
-      label: "Students",
-      value: "0",
-      sub: "Enrolled",
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-      ),
-      iconBg: "bg-success/10 text-success",
-      border: "border-l-4 border-success",
-      value_color: "text-ink-800",
-    },
-    {
-      label: "Avg. Attendance",
-      value: "0%",
-      sub: "Across classes",
-      icon: (
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4" />
-        </svg>
-      ),
-      iconBg: "bg-board-200/50 text-board-600",
-      border: "border-l-4 border-board-400",
-      value_color: "text-ink-800",
-    },
+  const metrics = [
+    { label: "Classes Today",   value: String(classesToday), sub: "scheduled today", emoji: "📚", color: "#edf6f0", border: "#1a6e47" },
+    { label: "Hours Logged",    value: `${hoursLogged} hrs`, sub: "all time",       emoji: "⏳", color: "#fef9ec", border: "#d69c47" },
+    { label: "Students",        value: "0",                 sub: "enrolled",        emoji: "👥", color: "#f0faf4", border: "#27ae60" },
+    { label: "Avg. Attendance", value: "0%",                sub: "across classes",  emoji: "📊", color: "#f8f7f4", border: "#787860" },
   ];
 
   return (
-    <div className="min-h-screen bg-chalk-100 p-4 sm:p-6 lg:p-8">
-      <div className="max-w-5xl mx-auto space-y-8">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink-800 tracking-tight">Teacher Dashboard</h1>
-            <p className="text-sm text-ink-400 mt-1">Welcome back, {session.user.name || 'Teacher'}!</p>
+    <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '2rem' }}>
+        <div>
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#141410', letterSpacing: '-0.02em', marginBottom: 4 }}>Teacher Dashboard</h1>
+          <p style={{ color: '#787860', fontSize: '0.875rem' }}>Welcome back, {session.user.name || 'Teacher'}!</p>
+        </div>
+        <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#0b301e', color: '#f8f7f4', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.1rem' }}>
+          {session.user.name ? session.user.name.charAt(0).toUpperCase() : 'T'}
+        </div>
+      </div>
+
+      {/* Metric cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+        {metrics.map((m) => (
+          <div key={m.label} style={{ background: '#fff', border: '1px solid #ede9df', borderLeft: `4px solid ${m.border}`, borderRadius: 14, padding: '1.25rem 1.5rem', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+              <p style={{ fontSize: '0.7rem', fontWeight: 700, color: '#787860', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{m.label}</p>
+              <div style={{ width: 36, height: 36, background: m.color, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>{m.emoji}</div>
+            </div>
+            <p style={{ fontSize: '2rem', fontWeight: 800, color: '#141410', lineHeight: 1 }}>{m.value}</p>
+            <p style={{ fontSize: '0.75rem', color: '#787860', marginTop: 4 }}>{m.sub}</p>
           </div>
-          <div className="w-10 h-10 rounded-full bg-board-700 text-chalk-100 flex items-center justify-center font-bold text-lg">
-            {session.user.name ? session.user.name.charAt(0).toUpperCase() : 'T'}
+        ))}
+      </div>
+
+      {/* Panels */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+        {/* Today's Classes */}
+        <div style={{ background: '#fff', border: '1px solid #ede9df', borderRadius: 14, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', overflow: 'hidden' }}>
+          <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid #ede9df' }}>
+            <h2 style={{ fontWeight: 700, color: '#141410', fontSize: '0.95rem' }}>Today&apos;s Classes</h2>
           </div>
+          {todaysClasses.length > 0 ? (
+            <div>
+              {todaysClasses.map((c: { _id: string, topic: string, date: string, durationMins: number }) => (
+                <div key={c._id.toString()} style={{ padding: '1rem 1.5rem', borderBottom: '1px solid #f8f7f4' }}>
+                  <p style={{ fontWeight: 700, color: '#141410', fontSize: '0.9rem' }}>{c.topic}</p>
+                  <p style={{ fontSize: '0.8rem', color: '#787860', marginTop: 2 }}>
+                    {new Date(c.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {c.durationMins} mins
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem', textAlign: 'center' }}>
+              <div style={{ fontSize: '3rem', marginBottom: '0.75rem', opacity: 0.35 }}>📅</div>
+              <p style={{ color: '#787860', fontSize: '0.875rem' }}>No classes scheduled today</p>
+            </div>
+          )}
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {stats.map((s) => (
-            <div key={s.label} className={["bg-white rounded-2xl p-5 shadow-chalk hover:shadow-chalk-md transition-all", s.border].join(" ")}>
-              <div className="flex items-start justify-between gap-2 mb-3">
-                <p className="text-xs font-semibold text-ink-400 uppercase tracking-wider">{s.label}</p>
-                <div className={["p-2 rounded-lg", s.iconBg].join(" ")}>{s.icon}</div>
-              </div>
-              <p className={["text-3xl font-extrabold", s.value_color].join(" ")}>{s.value}</p>
-              <p className="text-xs text-ink-400 mt-1">{s.sub}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Content panels */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl shadow-chalk overflow-hidden">
-            <div className="px-6 py-4 border-b border-chalk-200">
-              <h2 className="font-bold text-ink-700">Today&apos;s Classes</h2>
-            </div>
-            {todaysClasses.length > 0 ? (
-              <div className="divide-y divide-chalk-200">
-                {todaysClasses.map((c: { _id: string, topic: string, date: string, durationMins: number }) => (
-                  <div key={c._id.toString()} className="p-4 hover:bg-chalk-50">
-                    <p className="font-semibold text-ink-800">{c.topic}</p>
-                    <p className="text-sm text-ink-500">{new Date(c.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {c.durationMins} mins</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-16 text-ink-300">
-                <svg className="w-12 h-12 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <p className="text-sm text-ink-400">No classes scheduled today</p>
-              </div>
-            )}
+        {/* Mark Attendance Panel */}
+        <div style={{ background: '#fff', border: '1px solid #ede9df', borderRadius: 14, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', overflow: 'hidden' }}>
+          <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid #ede9df', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h2 style={{ fontWeight: 700, color: '#141410', fontSize: '0.95rem' }}>Mark Attendance</h2>
+            <span style={{ background: '#f8f7f4', color: '#787860', fontSize: '0.7rem', padding: '0.25rem 0.625rem', borderRadius: 999, border: '1px solid #ede9df' }}>Coming soon</span>
           </div>
-          <div className="bg-white rounded-2xl shadow-chalk overflow-hidden">
-            <div className="px-6 py-4 border-b border-chalk-200">
-              <h2 className="font-bold text-ink-700">Mark Attendance</h2>
-            </div>
-            <div className="flex flex-col items-center justify-center py-16 text-ink-300">
-              <svg className="w-12 h-12 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4" />
-              </svg>
-              <p className="text-sm text-ink-400">Attendance tool coming soon</p>
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem', textAlign: 'center' }}>
+            <div style={{ fontSize: '3rem', marginBottom: '0.75rem', opacity: 0.35 }}>✅</div>
+            <p style={{ color: '#787860', fontSize: '0.875rem' }}>Attendance marking tool will be implemented here.</p>
           </div>
         </div>
       </div>
