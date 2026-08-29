@@ -80,7 +80,7 @@ export default function OwnerDashboard() {
           <h1 className="text-3xl font-bold">Dashboard</h1>
           <p className="text-muted-foreground mt-1">Financial overview &amp; key metrics</p>
         </div>
-        <Select value={month} onValueChange={setMonth}>
+        <Select value={month} onValueChange={(v) => v && setMonth(v)}>
           <SelectTrigger className="w-40">
             <span>{MONTHS[parseInt(month) - 1]}</span>
           </SelectTrigger>
@@ -147,7 +147,7 @@ export default function OwnerDashboard() {
                   <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(v) => `₹${(v/1000).toFixed(0)}k`} />
                   <Tooltip
                     contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
-                    formatter={(v: number) => [`₹${v.toLocaleString()}`, '']}
+                    formatter={(v: any) => [`₹${Number(v || 0).toLocaleString()}`, '']}
                   />
                   <Bar dataKey="value" radius={[6, 6, 0, 0]}>
                     {chartData.map((entry, i) => (

@@ -117,7 +117,7 @@ export default function UsersPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>Role</Label>
-                  <Select value={form.role} onValueChange={(v) => setForm((p) => ({ ...p, role: v }))}>
+                  <Select value={form.role} onValueChange={(v) => v && setForm((p) => ({ ...p, role: v }))}>
                     <SelectTrigger>
                       <span>{form.role === 'TEACHER' ? 'Teacher' : form.role === 'STUDENT' ? 'Student' : 'Owner'}</span>
                     </SelectTrigger>
@@ -154,7 +154,7 @@ export default function UsersPage() {
       <Card>
         <CardHeader className="pb-4 flex flex-row items-center justify-between">
           <CardTitle className="text-lg">All Users ({filtered.length})</CardTitle>
-          <Select value={filterRole} onValueChange={setFilterRole}>
+          <Select value={filterRole} onValueChange={(v) => v && setFilterRole(v)}>
             <SelectTrigger className="w-36">
               <span>{filterRole === 'ALL' ? 'All Roles' : filterRole === 'OWNER' ? 'Owner' : filterRole === 'TEACHER' ? 'Teacher' : 'Student'}</span>
             </SelectTrigger>

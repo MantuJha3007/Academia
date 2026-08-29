@@ -155,7 +155,7 @@ export default function LecturePage() {
               <div className="space-y-1.5">
                 <Label>Batch</Label>
                 {batchesLoading ? <Skeleton className="h-10" /> : (
-                  <Select value={selectedBatch} onValueChange={setSelectedBatch}>
+                  <Select value={selectedBatch} onValueChange={(v) => v && setSelectedBatch(v)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select a batch..." />
                     </SelectTrigger>

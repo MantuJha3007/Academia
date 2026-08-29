@@ -54,7 +54,7 @@ export default function StudentDashboard() {
           <h1 className="text-3xl font-bold">My Dashboard</h1>
           <p className="text-muted-foreground mt-1">Attendance report for {MONTHS[parseInt(month)-1]} {year}</p>
         </div>
-        <Select value={month} onValueChange={setMonth}>
+        <Select value={month} onValueChange={(v) => v && setMonth(v)}>
           <SelectTrigger className="w-36">
             <span>{MONTHS[parseInt(month) - 1]}</span>
           </SelectTrigger>

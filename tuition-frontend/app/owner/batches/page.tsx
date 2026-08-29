@@ -87,7 +87,7 @@ export default function BatchesPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>Assign Teacher</Label>
-                <Select value={form.teacherId} onValueChange={(v) => setForm(p => ({ ...p, teacherId: v }))}>
+                <Select value={form.teacherId} onValueChange={(v) => v && setForm(p => ({ ...p, teacherId: v }))}>
                   <SelectTrigger><SelectValue placeholder="Select teacher..." /></SelectTrigger>
                   <SelectContent>
                     {(teachers || []).map((t) => (

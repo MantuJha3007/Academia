@@ -100,7 +100,7 @@ export default function FeesPage() {
             <div className="space-y-4 py-2">
               <div className="space-y-1.5">
                 <Label>Student</Label>
-                <Select value={genForm.studentId} onValueChange={(v) => setGenForm(p => ({ ...p, studentId: v }))}>
+                <Select value={genForm.studentId} onValueChange={(v) => v && setGenForm(p => ({ ...p, studentId: v }))}>
                   <SelectTrigger><SelectValue placeholder="Select student..." /></SelectTrigger>
                   <SelectContent>
                     {(students || []).map(s => (
@@ -111,7 +111,7 @@ export default function FeesPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>Batch</Label>
-                <Select value={genForm.batchId} onValueChange={(v) => setGenForm(p => ({ ...p, batchId: v }))}>
+                <Select value={genForm.batchId} onValueChange={(v) => v && setGenForm(p => ({ ...p, batchId: v }))}>
                   <SelectTrigger><SelectValue placeholder="Select batch..." /></SelectTrigger>
                   <SelectContent>
                     {(batches || []).map(b => (
@@ -123,7 +123,7 @@ export default function FeesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label>Payment Type</Label>
-                  <Select value={genForm.paymentType} onValueChange={(v) => setGenForm(p => ({ ...p, paymentType: v }))}>
+                  <Select value={genForm.paymentType} onValueChange={(v) => v && setGenForm(p => ({ ...p, paymentType: v }))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="LUMP_SUM">Lump Sum</SelectItem>
@@ -160,7 +160,7 @@ export default function FeesPage() {
         <CardContent className="p-4">
           <div className="flex items-center gap-4">
             <Label className="whitespace-nowrap">View fees for:</Label>
-            <Select value={selectedStudent} onValueChange={setSelectedStudent}>
+            <Select value={selectedStudent} onValueChange={(v) => v && setSelectedStudent(v)}>
               <SelectTrigger className="max-w-xs">
                 <SelectValue placeholder="Select a student..." />
               </SelectTrigger>
@@ -276,7 +276,7 @@ export default function FeesPage() {
           <DialogHeader><DialogTitle>Record Payment</DialogTitle></DialogHeader>
           <div className="space-y-3 py-2">
             <Label>Payment Mode</Label>
-            <Select value={payMode} onValueChange={setPayMode}>
+            <Select value={payMode} onValueChange={(v) => v && setPayMode(v)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="CASH">Cash</SelectItem>

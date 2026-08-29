@@ -67,7 +67,7 @@ export default function ReviewPage() {
           <div className="space-y-1.5">
             <Label>Select Teacher</Label>
             {teachersLoading ? <Skeleton className="h-10" /> : (
-              <Select value={selectedTeacher} onValueChange={setSelectedTeacher}>
+              <Select value={selectedTeacher} onValueChange={(v) => v && setSelectedTeacher(v)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Choose your teacher..." />
                 </SelectTrigger>

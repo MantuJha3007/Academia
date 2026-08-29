@@ -46,7 +46,7 @@ export default function PayrollPage() {
           <h1 className="text-3xl font-bold">Payroll</h1>
           <p className="text-muted-foreground mt-1">Auto-generated from logged lecture hours</p>
         </div>
-        <Select value={month} onValueChange={(v) => { setMonth(v); setTimeout(refetch, 100); }}>
+        <Select value={month} onValueChange={(v) => { if (v) { setMonth(v); setTimeout(refetch, 100); } }}>
           <SelectTrigger className="w-36">
             <span>{MONTHS[parseInt(month) - 1]} {year}</span>
           </SelectTrigger>

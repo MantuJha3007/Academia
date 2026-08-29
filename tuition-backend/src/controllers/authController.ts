@@ -82,7 +82,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       role,
       designation: designation || undefined,
       hourlyRate: role === 'TEACHER' && hourlyRate ? Number(hourlyRate) : undefined,
-      batchId: role === 'STUDENT' && batchId ? batchId : undefined,
+      studentDetails: role === 'STUDENT' && batchId ? { batchId } : undefined,
     });
 
     // Issue JWT immediately so client can auto-login after registration
