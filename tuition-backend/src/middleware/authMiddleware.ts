@@ -5,8 +5,9 @@ import { UserRole } from '../models/User';
 
 export interface AuthPayload {
   userId: string;
-  role: UserRole;
   email: string;
+  sessionId?: string;
+  role?: UserRole;
 }
 
 export interface AuthRequest extends Request {

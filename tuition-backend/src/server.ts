@@ -1,9 +1,9 @@
 import express from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import { connectDB } from './config/db';
 import { env } from './config/env';
 import { errorHandler } from './middleware/errorHandler';
-import Batch from './models/Batch';
 
 import authRoutes from './routes/authRoutes';
 import userRoutes from './routes/userRoutes';
@@ -18,9 +18,10 @@ const app = express();
 
 // ─── Middleware ───────────────────────────────────────────────
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: env.FRONTEND_URL || 'http://localhost:3000',
   credentials: true,
 }));
+app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -28,17 +29,6 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
-
-// ─── Public: list batches for registration form ────────────────
-app.get('/api/public/batches', async (_req, res) => {
-  try {
-    const batches = await Batch.find().select('name standard subject totalCourseFee').sort({ name: 1 });
-    res.json({ success: true, data: batches });
-  } catch {
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-});
-
 
 // ─── Routes ───────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
