@@ -1,16 +1,15 @@
 import { Router } from 'express';
 import { getTeacherPayroll, getAllTeachersPayroll } from '../controllers/payrollController';
 import { authenticate } from '../middleware/authMiddleware';
-import { requireRole } from '../middleware/roleGuard';
 
 const router = Router();
 
 router.use(authenticate);
 
-// GET /api/payroll - All teachers (Owner)
-router.get('/', requireRole('OWNER'), getAllTeachersPayroll);
+// GET /api/payroll?orgId=... - Org Owner
+router.get('/', getAllTeachersPayroll);
 
-// GET /api/payroll/:teacherId - Single teacher payroll (Owner)
-router.get('/:teacherId', requireRole('OWNER'), getTeacherPayroll);
+// GET /api/payroll/:teacherId?orgId=... - Org Owner or Teacher (self)
+router.get('/:teacherId', getTeacherPayroll);
 
 export default router;

@@ -1,32 +1,26 @@
 import { Router } from 'express';
 import {
-  registerUser,
   updateUser,
   deleteUser,
   getAllUsers,
   getUserById,
 } from '../controllers/userController';
 import { authenticate } from '../middleware/authMiddleware';
-import { requireRole } from '../middleware/roleGuard';
 
 const router = Router();
 
-// All routes require authentication
 router.use(authenticate);
 
-// POST /api/users/register - Owner only
-router.post('/register', requireRole('OWNER'), registerUser);
+// GET /api/users?orgId=...&role=TEACHER|STUDENT - Scoped to requester's org(s)
+router.get('/', getAllUsers);
 
-// GET /api/users - Owner only (with optional ?role=TEACHER|STUDENT)
-router.get('/', requireRole('OWNER'), getAllUsers);
+// GET /api/users/:id - Self or Org Owner
+router.get('/:id', getUserById);
 
-// GET /api/users/:id
-router.get('/:id', requireRole('OWNER'), getUserById);
+// PUT /api/users/:id - Self or Org Owner
+router.put('/:id', updateUser);
 
-// PUT /api/users/:id - Owner only
-router.put('/:id', requireRole('OWNER'), updateUser);
-
-// DELETE /api/users/:id - Owner only
-router.delete('/:id', requireRole('OWNER'), deleteUser);
+// DELETE /api/users/:id - Self (deactivate) or Org Owner (remove from org batches)
+router.delete('/:id', deleteUser);
 
 export default router;

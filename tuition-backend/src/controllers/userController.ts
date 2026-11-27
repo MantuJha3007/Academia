@@ -1,61 +1,182 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import bcrypt from 'bcryptjs';
-import User from '../models/User';
+import mongoose from 'mongoose';
+import User, { IUser } from '../models/User';
+import Batch from '../models/Batch';
+import Enrollment from '../models/Enrollment';
+import Session from '../models/Session';
+import { AuthRequest } from '../middleware/authMiddleware';
 import { sendSuccess, sendError } from '../utils/apiResponse';
+import {
+  assertOrgOwner,
+  assertValidObjectId,
+  getOrgBatchIds,
+  getOwnedOrgIds,
+  handleControllerError,
+} from '../utils/authHelpers';
 
-export const registerUser = async (req: Request, res: Response): Promise<void> => {
+// ─── GET /api/users?orgId=...&role=TEACHER|STUDENT ──────────────────────────
+// Lists users enrolled in batches of organizations owned by the requester.
+export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { name, email, password, role, designation, hourlyRate, studentDetails } = req.body;
+    const orgId = req.query.orgId as string | undefined;
+    const role = req.query.role as string | undefined;
 
-    if (!name || !email || !password || !role) {
-      sendError(res, 'name, email, password, role are required', 400);
-      return;
+    let batchIds: mongoose.Types.ObjectId[] = [];
+    if (orgId) {
+      await assertOrgOwner(req.user!.userId, orgId);
+      batchIds = await getOrgBatchIds(orgId);
+    } else {
+      const ownedOrgIds = await getOwnedOrgIds(req.user!.userId);
+      if (ownedOrgIds.length === 0) {
+        sendError(res, 'Access denied. You do not own any organization.', 403);
+        return;
+      }
+      batchIds = await Batch.distinct('_id', { organizationId: { $in: ownedOrgIds } });
     }
 
-    const existing = await User.findOne({ email: email.toLowerCase() });
-    if (existing) {
-      sendError(res, 'Email already registered', 409);
-      return;
+    const filter: Record<string, unknown> = {
+      batchId: { $in: batchIds },
+      status: 'ACTIVE',
+    };
+    if (role === 'TEACHER' || role === 'STUDENT') {
+      filter.role = role;
     }
 
-    const passwordHash = await bcrypt.hash(password, 12);
+    const enrollments = await Enrollment.find(filter)
+      .populate('userId', '-passwordHash')
+      .populate('batchId', 'name subject standard')
+      .sort({ joinedAt: -1 });
 
-    const user = await User.create({
-      name,
-      email,
-      passwordHash,
-      role,
-      designation,
-      hourlyRate,
-      studentDetails,
-    });
+    // Group enrollments by unique user
+    const userMap = new Map<
+      string,
+      { user: Record<string, unknown>; enrollments: Array<Record<string, unknown>> }
+    >();
 
-    sendSuccess(res, {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      designation: user.designation,
-    }, 'User registered', 201);
+    for (const enrollment of enrollments) {
+      const userDoc = enrollment.userId as unknown as IUser | null;
+      if (!userDoc || !userDoc.isActive) continue;
+
+      const uId = userDoc._id.toString();
+      if (!userMap.has(uId)) {
+        userMap.set(uId, {
+          user: userDoc.toObject() as unknown as Record<string, unknown>,
+          enrollments: [],
+        });
+      }
+
+      userMap.get(uId)!.enrollments.push({
+        enrollmentId: enrollment._id,
+        batch: enrollment.batchId,
+        role: enrollment.role,
+        joinedAt: enrollment.joinedAt,
+      });
+    }
+
+    const result = Array.from(userMap.values()).map((entry) => ({
+      ...entry.user,
+      enrollments: entry.enrollments,
+    }));
+
+    sendSuccess(res, result);
   } catch (err) {
-    sendError(res, 'Server error', 500);
+    handleControllerError(res, err);
   }
 };
 
-export const updateUser = async (req: Request, res: Response): Promise<void> => {
+// ─── GET /api/users/:id ─────────────────────────────────────────────────────
+export const getUserById = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
-    const updates = req.body;
+    const id = req.params.id as string;
+    assertValidObjectId(id, 'user ID');
 
-    // Never allow password update via this route
-    delete updates.passwordHash;
-
-    if (updates.password) {
-      updates.passwordHash = await bcrypt.hash(updates.password, 12);
-      delete updates.password;
+    const requesterId = req.user!.userId;
+    if (requesterId !== id) {
+      const ownedOrgIds = await getOwnedOrgIds(requesterId);
+      const batchIds = await Batch.distinct('_id', { organizationId: { $in: ownedOrgIds } });
+      const isMember = await Enrollment.exists({
+        userId: id,
+        batchId: { $in: batchIds },
+        status: 'ACTIVE',
+      });
+      if (!isMember) {
+        sendError(res, 'Access denied', 403);
+        return;
+      }
     }
 
-    const user = await User.findByIdAndUpdate(id, updates, { new: true, runValidators: true }).select('-passwordHash');
+    const user = await User.findById(id).select('-passwordHash');
+    if (!user) {
+      sendError(res, 'User not found', 404);
+      return;
+    }
+    sendSuccess(res, user);
+  } catch (err) {
+    handleControllerError(res, err);
+  }
+};
+
+// ─── PUT /api/users/:id ─────────────────────────────────────────────────────
+export const updateUser = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+    assertValidObjectId(id, 'user ID');
+
+    const requesterId = req.user!.userId;
+    const isSelf = requesterId === id;
+
+    if (!isSelf) {
+      const ownedOrgIds = await getOwnedOrgIds(requesterId);
+      const batchIds = await Batch.distinct('_id', { organizationId: { $in: ownedOrgIds } });
+      const isMember = await Enrollment.exists({
+        userId: id,
+        batchId: { $in: batchIds },
+        status: 'ACTIVE',
+      });
+      if (!isMember) {
+        sendError(res, 'Access denied', 403);
+        return;
+      }
+    }
+
+    const { name, designation, hourlyRate, studentDetails, password } = req.body;
+    const updates: Record<string, unknown> = {};
+
+    if (designation !== undefined) updates.designation = designation;
+    if (studentDetails !== undefined) {
+      updates.studentDetails = {
+        ...(studentDetails.feePaymentType && { feePaymentType: studentDetails.feePaymentType }),
+        ...(studentDetails.parentContact !== undefined && {
+          parentContact: studentDetails.parentContact,
+        }),
+      };
+    }
+
+    // Only the user themselves can change their name or password
+    if (isSelf) {
+      if (name !== undefined && String(name).trim()) {
+        updates.name = String(name).trim();
+      }
+      if (password !== undefined) {
+        if (String(password).length < 6) {
+          sendError(res, 'Password must be at least 6 characters long', 400);
+          return;
+        }
+        updates.passwordHash = await bcrypt.hash(String(password), 12);
+      }
+    }
+
+    // Org owner can update hourlyRate for their enrolled teachers
+    if (hourlyRate !== undefined) {
+      updates.hourlyRate = Number(hourlyRate);
+    }
+
+    const user = await User.findByIdAndUpdate(id, updates, {
+      new: true,
+      runValidators: true,
+    }).select('-passwordHash');
+
     if (!user) {
       sendError(res, 'User not found', 404);
       return;
@@ -63,46 +184,57 @@ export const updateUser = async (req: Request, res: Response): Promise<void> => 
 
     sendSuccess(res, user, 'User updated');
   } catch (err) {
-    sendError(res, 'Server error', 500);
+    handleControllerError(res, err);
   }
 };
 
-export const deleteUser = async (req: Request, res: Response): Promise<void> => {
+// ─── DELETE /api/users/:id ──────────────────────────────────────────────────
+// Self: deactivates account and revokes sessions.
+// Org Owner: removes user's enrollments from owner's organization(s) without destroying their global account.
+export const deleteUser = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
-    const user = await User.findByIdAndUpdate(id, { isActive: false }, { new: true });
-    if (!user) {
-      sendError(res, 'User not found', 404);
+    const id = req.params.id as string;
+    const orgId = req.query.orgId as string | undefined;
+    assertValidObjectId(id, 'user ID');
+
+    const requesterId = req.user!.userId;
+
+    if (requesterId === id) {
+      const user = await User.findByIdAndUpdate(id, { isActive: false }, { new: true });
+      if (!user) {
+        sendError(res, 'User not found', 404);
+        return;
+      }
+      await Session.updateMany({ userId: id, revoked: false }, { revoked: true });
+      sendSuccess(res, null, 'Account deactivated');
       return;
     }
-    sendSuccess(res, null, 'User deactivated');
-  } catch (err) {
-    sendError(res, 'Server error', 500);
-  }
-};
 
-export const getAllUsers = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { role } = req.query;
-    const filter: Record<string, unknown> = { isActive: true };
-    if (role) filter.role = role;
+    let batchIds: mongoose.Types.ObjectId[] = [];
+    if (orgId) {
+      await assertOrgOwner(requesterId, orgId);
+      batchIds = await getOrgBatchIds(orgId);
+    } else {
+      const ownedOrgIds = await getOwnedOrgIds(requesterId);
+      if (ownedOrgIds.length === 0) {
+        sendError(res, 'Access denied', 403);
+        return;
+      }
+      batchIds = await Batch.distinct('_id', { organizationId: { $in: ownedOrgIds } });
+    }
 
-    const users = await User.find(filter).select('-passwordHash').sort({ createdAt: -1 });
-    sendSuccess(res, users);
-  } catch (err) {
-    sendError(res, 'Server error', 500);
-  }
-};
+    const result = await Enrollment.updateMany(
+      { userId: id, batchId: { $in: batchIds }, status: 'ACTIVE' },
+      { status: 'REMOVED' }
+    );
 
-export const getUserById = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const user = await User.findById(req.params.id).select('-passwordHash');
-    if (!user) {
-      sendError(res, 'User not found', 404);
+    if (result.modifiedCount === 0) {
+      sendError(res, 'User is not actively enrolled in your organization', 404);
       return;
     }
-    sendSuccess(res, user);
+
+    sendSuccess(res, null, 'User removed from your organization batches');
   } catch (err) {
-    sendError(res, 'Server error', 500);
+    handleControllerError(res, err);
   }
 };
