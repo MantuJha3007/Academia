@@ -201,7 +201,6 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         userId: user._id.toString(),
         email: user.email,
         sessionId: session._id.toString(),
-        role: user.role,
       },
       env.JWT_SECRET,
       { expiresIn: '15m' }
@@ -220,7 +219,6 @@ export const login = async (req: Request, res: Response): Promise<void> => {
           avatar: user.avatar,
           authProvider: user.authProvider,
           designation: user.designation,
-          role: user.role,
         },
       },
       'Login successful'
@@ -310,7 +308,6 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
         userId: user._id.toString(),
         email: user.email,
         sessionId: session._id.toString(),
-        role: user.role,
       },
       env.JWT_SECRET,
       { expiresIn: '15m' }
@@ -370,7 +367,6 @@ export const refreshToken = async (req: Request, res: Response): Promise<void> =
         userId: user._id.toString(),
         email: user.email,
         sessionId: session._id.toString(),
-        role: user.role,
       },
       env.JWT_SECRET,
       { expiresIn: '15m' }
@@ -401,10 +397,11 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
     }
 
     const organizations = await Organization.find({ ownerId: userId, isActive: true });
-    const enrollments = await Enrollment.find({ userId, status: 'ACTIVE' }).populate(
-      'batchId',
-      'name subject standard totalCourseFee organizationId'
-    );
+    const enrollments = await Enrollment.find({ userId, status: 'ACTIVE' }).populate({
+      path: 'batchId',
+      select: 'name subject standard totalCourseFee organizationId',
+      populate: { path: 'organizationId', select: 'name' },
+    });
 
     sendSuccess(res, {
       user: {
@@ -416,7 +413,6 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
         designation: user.designation,
         hourlyRate: user.hourlyRate,
         studentDetails: user.studentDetails,
-        role: user.role,
         verified: user.verified,
       },
       organizations,
