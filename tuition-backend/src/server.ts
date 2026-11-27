@@ -6,6 +6,8 @@ import { env } from './config/env';
 import { errorHandler } from './middleware/errorHandler';
 
 import authRoutes from './routes/authRoutes';
+import organizationRoutes from './routes/organizationRoutes';
+import enrollmentRoutes from './routes/enrollmentRoutes';
 import userRoutes from './routes/userRoutes';
 import batchRoutes from './routes/batchRoutes';
 import feeRoutes from './routes/feeRoutes';
@@ -32,6 +34,8 @@ app.get('/api/health', (_req, res) => {
 
 // ─── Routes ───────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
+app.use('/api/orgs', organizationRoutes);
+app.use('/api/enroll', enrollmentRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/batches', batchRoutes);
 app.use('/api/fees', feeRoutes);
