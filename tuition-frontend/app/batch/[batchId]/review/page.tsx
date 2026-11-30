@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useFetch } from '@/hooks/useFetch';
-import { useAuthStore } from '@/store/authStore';
-import { User } from '@/types/user';
+import { BatchDetailResponse } from '@/types/batch';
 import axiosInstance from '@/lib/axiosInstance';
 import { getWeekLabel } from '@/lib/dateUtils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -15,14 +15,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Star, Loader2 } from 'lucide-react';
 
-export default function ReviewPage() {
-  const { user } = useAuthStore();
-  const { data: teachers, loading: teachersLoading } = useFetch<User[]>('/users?role=TEACHER');
+export default function BatchReviewPage() {
+  const params = useParams<{ batchId: string }>();
+  const batchId = params?.batchId || '';
+
+  const { data: detail, loading } = useFetch<BatchDetailResponse>(
+    batchId ? `/batches/${batchId}` : null
+  );
+
   const [selectedTeacher, setSelectedTeacher] = useState('');
   const [rating, setRating] = useState(0);
   const [hovered, setHovered] = useState(0);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const teachers = detail?.teachers || [];
 
   const handleSubmit = async () => {
     if (!selectedTeacher || !rating) {
@@ -33,6 +40,7 @@ export default function ReviewPage() {
     try {
       await axiosInstance.post('/reviews/submit', {
         teacherId: selectedTeacher,
+        batchId,
         rating,
         comment,
         period: getWeekLabel(),
@@ -41,20 +49,22 @@ export default function ReviewPage() {
       setRating(0);
       setComment('');
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message || 'Failed to submit review';
+      const msg =
+        (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+        'Failed to submit review';
       toast.error(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const selectedTeacherData = (teachers || []).find(t => t.id === selectedTeacher);
-
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Rate Your Teacher</h1>
-        <p className="text-muted-foreground mt-1">Weekly / module-end teacher rating (1–5 stars)</p>
+        <p className="text-muted-foreground mt-1">
+          Weekly teacher feedback for {detail?.batch.name || 'this batch'} (1–5 stars)
+        </p>
       </div>
 
       <Card className="max-w-lg">
@@ -63,18 +73,21 @@ export default function ReviewPage() {
           <CardDescription>Your feedback helps improve teaching quality</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* Teacher select */}
           <div className="space-y-1.5">
             <Label>Select Teacher</Label>
-            {teachersLoading ? <Skeleton className="h-10" /> : (
+            {loading ? (
+              <Skeleton className="h-10" />
+            ) : teachers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No teachers enrolled in this batch yet.</p>
+            ) : (
               <Select value={selectedTeacher} onValueChange={(v) => v && setSelectedTeacher(v)}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="Choose your teacher..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {(teachers || []).map(t => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.name} — {t.designation}
+                  {teachers.map((t) => (
+                    <SelectItem key={t.user._id} value={t.user._id}>
+                      {t.user.name} {t.user.designation ? `— ${t.user.designation}` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -82,13 +95,13 @@ export default function ReviewPage() {
             )}
           </div>
 
-          {/* Star Rating */}
           <div className="space-y-2">
             <Label>Rating</Label>
             <div className="flex gap-2">
-              {[1,2,3,4,5].map((star) => (
+              {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
+                  type="button"
                   onMouseEnter={() => setHovered(star)}
                   onMouseLeave={() => setHovered(0)}
                   onClick={() => setRating(star)}
@@ -111,9 +124,10 @@ export default function ReviewPage() {
             )}
           </div>
 
-          {/* Comment */}
           <div className="space-y-1.5">
-            <Label>Comment <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Label>
+              Comment <span className="text-muted-foreground font-normal">(optional)</span>
+            </Label>
             <Textarea
               placeholder="Share your experience with the teacher..."
               value={comment}
@@ -122,7 +136,6 @@ export default function ReviewPage() {
             />
           </div>
 
-          {/* Week label */}
           <p className="text-xs text-muted-foreground">
             📅 Review period: <strong>{getWeekLabel()}</strong> (current week)
           </p>
@@ -132,7 +145,11 @@ export default function ReviewPage() {
             disabled={submitting || !selectedTeacher || !rating}
             className="w-full"
           >
-            {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Star className="w-4 h-4 mr-2" />}
+            {submitting ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Star className="w-4 h-4 mr-2" />
+            )}
             Submit Review
           </Button>
         </CardContent>
