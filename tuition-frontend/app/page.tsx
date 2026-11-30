@@ -8,25 +8,22 @@ import { GraduationCap } from 'lucide-react';
 
 export default function HomePage() {
   const router = useRouter();
-  const { hydrateFromStorage, isAuthenticated, user } = useAuthStore();
+  const { refreshSession, isInitialized, isAuthenticated } = useAuthStore();
 
   useEffect(() => {
-    hydrateFromStorage();
-  }, [hydrateFromStorage]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      router.replace('/landing');
-      return;
+    if (!isInitialized) {
+      refreshSession();
     }
-    if (!user) return;
-    const routes = {
-      OWNER: '/owner/dashboard',
-      TEACHER: '/teacher/dashboard',
-      STUDENT: '/student/dashboard',
-    };
-    router.replace(routes[user.role] || '/landing');
-  }, [isAuthenticated, user, router]);
+  }, [isInitialized, refreshSession]);
+
+  useEffect(() => {
+    if (!isInitialized) return;
+    if (isAuthenticated) {
+      router.replace('/hub');
+    } else {
+      router.replace('/landing');
+    }
+  }, [isInitialized, isAuthenticated, router]);
 
   return (
     <div className="min-h-screen bg-[#030308] flex items-center justify-center">

@@ -4,12 +4,11 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion, useScroll, useTransform, useInView, AnimatePresence } from 'framer-motion';
 import {
-  GraduationCap, Users, BookOpen, DollarSign, BarChart3, Calendar,
-  ChevronDown, ArrowRight, CheckCircle, Star, Zap, Shield, Clock,
-  TrendingUp, Award, Menu, X, LogIn, UserPlus, ChevronRight,
+  GraduationCap, Users, DollarSign, BarChart3, Calendar,
+  ChevronDown, ArrowRight, CheckCircle, Star, Zap, Clock,
+  Award, Menu, X, LogIn, UserPlus,
 } from 'lucide-react';
 
-/* ─── Types ─────────────────────────────────────────── */
 const NAV_LINKS = [
   { label: 'Features', href: '#features' },
   { label: 'How it Works', href: '#how-it-works' },
@@ -19,17 +18,17 @@ const NAV_LINKS = [
 
 const FEATURES = [
   { icon: BarChart3, title: 'Financial Dashboard', desc: 'Real-time tracking of fees collected, payroll, and net profit with beautiful charts.', color: 'from-green-500 to-emerald-600', bg: 'bg-green-500/10', text: 'text-green-400' },
-  { icon: Users, title: 'Student Management', desc: 'Manage students, batches, and attendance all from one unified panel.', color: 'from-blue-500 to-indigo-600', bg: 'bg-blue-500/10', text: 'text-blue-400' },
-  { icon: Clock, title: 'Auto Payroll', desc: 'Teacher salaries auto-calculated from logged lecture hours. Zero manual work.', color: 'from-amber-500 to-orange-600', bg: 'bg-amber-500/10', text: 'text-amber-400' },
+  { icon: Users, title: 'Invite-Code Enrollment', desc: 'Generate unique batch invite codes and approve teachers or students from your dashboard.', color: 'from-blue-500 to-indigo-600', bg: 'bg-blue-500/10', text: 'text-blue-400' },
+  { icon: Clock, title: 'Auto Payroll', desc: 'Teacher salaries auto-calculated from logged lecture hours across each organization.', color: 'from-amber-500 to-orange-600', bg: 'bg-amber-500/10', text: 'text-amber-400' },
   { icon: DollarSign, title: 'Fee Management', desc: 'Generate monthly, quarterly, or lump-sum dues with one click.', color: 'from-purple-500 to-violet-600', bg: 'bg-purple-500/10', text: 'text-purple-400' },
-  { icon: Calendar, title: 'Leave Tracking', desc: 'Teachers apply for leaves; owners approve from a single dashboard.', color: 'from-rose-500 to-pink-600', bg: 'bg-rose-500/10', text: 'text-rose-400' },
+  { icon: Calendar, title: 'Leave Tracking', desc: 'Teachers apply for leaves; institute owners approve from a single dashboard.', color: 'from-rose-500 to-pink-600', bg: 'bg-rose-500/10', text: 'text-rose-400' },
   { icon: Star, title: 'Teacher Reviews', desc: 'Students rate teachers weekly, giving owners quality insights over time.', color: 'from-cyan-500 to-teal-600', bg: 'bg-cyan-500/10', text: 'text-cyan-400' },
 ];
 
 const STEPS = [
-  { step: '01', title: 'Owner Registers', desc: 'Create your institution account in minutes. Add your classes, subjects, and fee structure.' },
-  { step: '02', title: 'Add Teachers & Students', desc: 'Invite teachers and enroll students into batches. Assign subjects and set hourly rates.' },
-  { step: '03', title: 'Go Live', desc: 'Teachers log lectures and mark attendance. Fees and payroll auto-update in real time.' },
+  { step: '01', title: 'Sign Up Once', desc: 'Create your Academia account with email OTP verification or Google Login — no rigid roles locked forever.' },
+  { step: '02', title: 'Create Institute or Join Batch', desc: 'Start your own coaching organization with unique batch invite codes, or join existing batches as a teacher or student.' },
+  { step: '03', title: 'Approve & Go Live', desc: 'Owners approve join requests in one click. Lectures, attendance, fees, and payroll update in real time.' },
 ];
 
 const STATS = [
@@ -45,14 +44,12 @@ const TESTIMONIALS = [
   { name: 'Aarav Singh', role: 'Student, Mumbai', text: 'I can see my attendance, fees due, and even rate my teachers. Very transparent system!', rating: 5 },
 ];
 
-/* ─── Animated Counter ──────────────────────────────── */
 function Counter({ value }: { value: string }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true });
   return <span ref={ref}>{inView ? value : '0'}</span>;
 }
 
-/* ─── Floating Orb ──────────────────────────────────── */
 function FloatingOrb({ className, delay = 0 }: { className: string; delay?: number }) {
   return (
     <motion.div
@@ -63,7 +60,6 @@ function FloatingOrb({ className, delay = 0 }: { className: string; delay?: numb
   );
 }
 
-/* ─── Section Wrapper ───────────────────────────────── */
 function FadeIn({ children, className = '', delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, margin: '-80px' });
@@ -80,28 +76,14 @@ function FadeIn({ children, className = '', delay = 0 }: { children: React.React
   );
 }
 
-/* ─── Navbar ────────────────────────────────────────── */
 function Navbar() {
   const [scrolled, setScrolled] = useState(false);
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [registerOpen, setRegisterOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const loginRef = useRef<HTMLDivElement>(null);
-  const registerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener('scroll', onScroll);
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (loginRef.current && !loginRef.current.contains(e.target as Node)) setLoginOpen(false);
-      if (registerRef.current && !registerRef.current.contains(e.target as Node)) setRegisterOpen(false);
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
   return (
@@ -116,7 +98,6 @@ function Navbar() {
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-        {/* Logo */}
         <Link href="/landing" className="flex items-center gap-2.5 group">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/30 group-hover:shadow-violet-500/50 transition-shadow">
             <GraduationCap className="w-5 h-5 text-white" />
@@ -124,7 +105,6 @@ function Navbar() {
           <span className="font-bold text-lg text-white tracking-tight">Academia</span>
         </Link>
 
-        {/* Desktop Nav */}
         <div className="hidden md:flex items-center gap-1">
           {NAV_LINKS.map((link) => (
             <a
@@ -137,16 +117,8 @@ function Navbar() {
           ))}
         </div>
 
-        {/* Right Side Actions */}
         <div className="hidden md:flex items-center gap-3">
-
-          {/* Register with hover dropdown */}
-          <div
-            ref={registerRef}
-            className="relative"
-            onMouseEnter={() => setRegisterOpen(true)}
-            onMouseLeave={() => setRegisterOpen(false)}
-          >
+          <Link href="/register">
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
@@ -154,65 +126,10 @@ function Navbar() {
             >
               <UserPlus className="w-4 h-4" />
               Register
-              <motion.span animate={{ rotate: registerOpen ? 180 : 0 }} transition={{ duration: 0.2 }}>
-                <ChevronDown className="w-3.5 h-3.5" />
-              </motion.span>
             </motion.button>
+          </Link>
 
-            <AnimatePresence>
-              {registerOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                  className="absolute right-0 top-full mt-2 w-60 bg-[#0f0f1a]/95 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden"
-                >
-                  <Link href="/register?role=owner"
-                    className="flex items-center gap-3 px-4 py-3.5 hover:bg-violet-500/10 transition-colors group border-b border-white/5">
-                    <div className="p-1.5 bg-violet-500/15 rounded-lg">
-                      <Shield className="w-3.5 h-3.5 text-violet-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Owner Register</p>
-                      <p className="text-xs text-white/40">Start your institute</p>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 text-white/30 ml-auto group-hover:text-violet-400 transition-colors" />
-                  </Link>
-                  <Link href="/register?role=teacher"
-                    className="flex items-center gap-3 px-4 py-3.5 hover:bg-blue-500/10 transition-colors group border-b border-white/5">
-                    <div className="p-1.5 bg-blue-500/15 rounded-lg">
-                      <BookOpen className="w-3.5 h-3.5 text-blue-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Teacher Register</p>
-                      <p className="text-xs text-white/40">Join as a teacher</p>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 text-white/30 ml-auto group-hover:text-blue-400 transition-colors" />
-                  </Link>
-                  <Link href="/register?role=student"
-                    className="flex items-center gap-3 px-4 py-3.5 hover:bg-green-500/10 transition-colors group">
-                    <div className="p-1.5 bg-green-500/15 rounded-lg">
-                      <GraduationCap className="w-3.5 h-3.5 text-green-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Student Register</p>
-                      <p className="text-xs text-white/40">Enroll in a batch</p>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 text-white/30 ml-auto group-hover:text-green-400 transition-colors" />
-                  </Link>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Login with hover dropdown */}
-          <div
-            ref={loginRef}
-            className="relative"
-            onMouseEnter={() => setLoginOpen(true)}
-            onMouseLeave={() => setLoginOpen(false)}
-          >
+          <Link href="/login">
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
@@ -220,75 +137,10 @@ function Navbar() {
             >
               <LogIn className="w-4 h-4" />
               Login
-              <motion.span
-                animate={{ rotate: loginOpen ? 180 : 0 }}
-                transition={{ duration: 0.2 }}
-              >
-                <ChevronDown className="w-3.5 h-3.5" />
-              </motion.span>
             </motion.button>
-
-            {/* Dropdown */}
-            <AnimatePresence>
-              {loginOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                  className="absolute right-0 top-full mt-2 w-56 bg-[#0f0f1a]/95 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden"
-                >
-                  {/* Owner Login */}
-                  <Link
-                    href="/login?role=owner"
-                    className="flex items-center gap-3 px-4 py-3.5 hover:bg-violet-500/10 transition-colors group border-b border-white/5"
-                  >
-                    <div className="p-1.5 bg-violet-500/15 rounded-lg">
-                      <Shield className="w-3.5 h-3.5 text-violet-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Owner Login</p>
-                      <p className="text-xs text-white/40">Admin & management</p>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 text-white/30 ml-auto group-hover:text-violet-400 transition-colors" />
-                  </Link>
-
-                  {/* Teacher Login */}
-                  <Link
-                    href="/login?role=teacher"
-                    className="flex items-center gap-3 px-4 py-3.5 hover:bg-blue-500/10 transition-colors group border-b border-white/5"
-                  >
-                    <div className="p-1.5 bg-blue-500/15 rounded-lg">
-                      <BookOpen className="w-3.5 h-3.5 text-blue-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Teacher Login</p>
-                      <p className="text-xs text-white/40">Lectures & attendance</p>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 text-white/30 ml-auto group-hover:text-blue-400 transition-colors" />
-                  </Link>
-
-                  {/* Student Login */}
-                  <Link
-                    href="/login?role=student"
-                    className="flex items-center gap-3 px-4 py-3.5 hover:bg-green-500/10 transition-colors group"
-                  >
-                    <div className="p-1.5 bg-green-500/15 rounded-lg">
-                      <GraduationCap className="w-3.5 h-3.5 text-green-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Student Login</p>
-                      <p className="text-xs text-white/40">Fees & attendance</p>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 text-white/30 ml-auto group-hover:text-green-400 transition-colors" />
-                  </Link>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          </Link>
         </div>
 
-        {/* Mobile Toggle */}
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
           className="md:hidden p-2 text-white/70 hover:text-white"
@@ -297,7 +149,6 @@ function Navbar() {
         </button>
       </div>
 
-      {/* Mobile Menu */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
@@ -307,39 +158,31 @@ function Navbar() {
             transition={{ duration: 0.3 }}
             className="md:hidden overflow-hidden bg-black/90 backdrop-blur-2xl border-b border-white/10"
           >
-            <div className="px-6 py-4 space-y-1">
-              {NAV_LINKS.map(l => (
-                <a key={l.label} href={l.href} onClick={() => setMobileOpen(false)}
-                  className="block px-3 py-2.5 text-sm text-white/70 hover:text-white rounded-lg hover:bg-white/5">
+            <div className="px-6 py-4 space-y-2">
+              {NAV_LINKS.map((l) => (
+                <a
+                  key={l.label}
+                  href={l.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="block px-3 py-2.5 text-sm text-white/70 hover:text-white rounded-lg hover:bg-white/5"
+                >
                   {l.label}
                 </a>
               ))}
-              <div className="pt-3 border-t border-white/10 space-y-1.5">
-                <p className="text-xs text-white/30 uppercase tracking-widest px-1 pt-1 mb-1">Register</p>
-                <Link href="/register?role=owner" onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 text-sm text-white/80 border border-violet-500/30 bg-violet-500/10 rounded-xl">
-                  <Shield className="w-4 h-4 text-violet-400" /> Owner Register
+              <div className="pt-3 border-t border-white/10 flex flex-col gap-2">
+                <Link
+                  href="/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-center gap-2 px-3 py-2.5 text-sm text-white/80 border border-white/20 rounded-xl"
+                >
+                  <UserPlus className="w-4 h-4" /> Create Account
                 </Link>
-                <Link href="/register?role=teacher" onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 text-sm text-white/80 border border-blue-500/30 bg-blue-500/10 rounded-xl">
-                  <BookOpen className="w-4 h-4 text-blue-400" /> Teacher Register
-                </Link>
-                <Link href="/register?role=student" onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 text-sm text-white/80 border border-green-500/30 bg-green-500/10 rounded-xl">
-                  <GraduationCap className="w-4 h-4 text-green-400" /> Student Register
-                </Link>
-                <p className="text-xs text-white/30 uppercase tracking-widest px-1 pt-2 mb-1">Login</p>
-                <Link href="/login?role=owner" onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-white bg-violet-600 rounded-xl">
-                  <Shield className="w-4 h-4" /> Owner Login
-                </Link>
-                <Link href="/login?role=teacher" onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-xl">
-                  <BookOpen className="w-4 h-4" /> Teacher Login
-                </Link>
-                <Link href="/login?role=student" onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-white bg-green-600 rounded-xl">
-                  <GraduationCap className="w-4 h-4" /> Student Login
+                <Link
+                  href="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-indigo-600 rounded-xl"
+                >
+                  <LogIn className="w-4 h-4" /> Sign In
                 </Link>
               </div>
             </div>
@@ -350,7 +193,6 @@ function Navbar() {
   );
 }
 
-/* ─── Particle Canvas ───────────────────────────────── */
 function ParticleField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -381,7 +223,7 @@ function ParticleField() {
     let frame: number;
     const draw = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      particles.forEach(p => {
+      particles.forEach((p) => {
         p.x += p.vx;
         p.y += p.vy;
         if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
@@ -393,9 +235,8 @@ function ParticleField() {
         ctx.fill();
       });
 
-      // Draw connections
       particles.forEach((a, i) => {
-        particles.slice(i + 1).forEach(b => {
+        particles.slice(i + 1).forEach((b) => {
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d < 100) {
             ctx.beginPath();
@@ -420,7 +261,6 @@ function ParticleField() {
   return <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none" />;
 }
 
-/* ─── Typewriter ────────────────────────────────────── */
 function Typewriter({ words }: { words: string[] }) {
   const [idx, setIdx] = useState(0);
   const [text, setText] = useState('');
@@ -430,8 +270,11 @@ function Typewriter({ words }: { words: string[] }) {
     const current = words[idx];
     const timeout = deleting
       ? setTimeout(() => {
-          setText(t => t.slice(0, -1));
-          if (text.length === 1) { setDeleting(false); setIdx(i => (i + 1) % words.length); }
+          setText((t) => t.slice(0, -1));
+          if (text.length === 1) {
+            setDeleting(false);
+            setIdx((i) => (i + 1) % words.length);
+          }
         }, 50)
       : setTimeout(() => {
           setText(current.slice(0, text.length + 1));
@@ -448,14 +291,12 @@ function Typewriter({ words }: { words: string[] }) {
   );
 }
 
-/* ─── Main Page ─────────────────────────────────────── */
 export default function LandingPage() {
   const { scrollYProgress } = useScroll();
   const progressWidth = useTransform(scrollYProgress, [0, 1], ['0%', '100%']);
 
   return (
     <div className="min-h-screen bg-[#030308] text-white overflow-x-hidden">
-      {/* Scroll Progress Bar */}
       <motion.div
         className="fixed top-0 left-0 h-0.5 bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-500 z-[60]"
         style={{ width: progressWidth }}
@@ -463,17 +304,14 @@ export default function LandingPage() {
 
       <Navbar />
 
-      {/* ── HERO ──────────────────────────────────────── */}
       <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16">
         <ParticleField />
 
-        {/* Gradient blobs */}
         <FloatingOrb className="w-[600px] h-[600px] bg-violet-600 top-[-100px] left-[-100px]" delay={0} />
         <FloatingOrb className="w-[400px] h-[400px] bg-indigo-600 bottom-[-50px] right-[-100px]" delay={2} />
         <FloatingOrb className="w-[300px] h-[300px] bg-cyan-600 top-[30%] right-[20%]" delay={4} />
 
         <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
-          {/* Badge */}
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -481,10 +319,9 @@ export default function LandingPage() {
             className="inline-flex items-center gap-2 px-4 py-1.5 bg-violet-500/10 border border-violet-500/30 rounded-full text-violet-300 text-sm font-medium mb-8"
           >
             <Zap className="w-3.5 h-3.5 fill-violet-400 text-violet-400" />
-            The Smart Tuition ERP — Built for India
+            The Multi-Tenant Tuition ERP — Built for India
           </motion.div>
 
-          {/* Headline */}
           <motion.h1
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
@@ -498,18 +335,16 @@ export default function LandingPage() {
             <span className="text-white/90">Effortlessly</span>
           </motion.h1>
 
-          {/* Sub */}
           <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.5 }}
             className="text-lg sm:text-xl text-white/50 max-w-2xl mx-auto mb-10 leading-relaxed"
           >
-            Academia is an all-in-one ERP for tuition institutes — fee management, auto-payroll,
-            attendance tracking, and deep analytics. All decoupled, all real-time.
+            Academia is an all-in-one ERP for tuition institutes — create your own organization,
+            invite teachers &amp; students with secure codes, and track attendance, fees, and payroll in real time.
           </motion.p>
 
-          {/* CTAs */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -526,26 +361,25 @@ export default function LandingPage() {
                 <ArrowRight className="w-4 h-4" />
               </motion.button>
             </Link>
-            <a href="#features">
+            <Link href="/login">
               <motion.button
                 whileHover={{ scale: 1.04 }}
                 whileTap={{ scale: 0.97 }}
                 className="flex items-center gap-2.5 px-8 py-4 text-white font-semibold rounded-2xl border border-white/15 hover:border-white/30 hover:bg-white/5 transition-all text-base"
               >
-                See Features
-                <ChevronDown className="w-4 h-4" />
+                <LogIn className="w-4 h-4" />
+                Sign In
               </motion.button>
-            </a>
+            </Link>
           </motion.div>
 
-          {/* Social proof */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.9 }}
             className="mt-14 flex flex-wrap items-center justify-center gap-6 text-sm text-white/40"
           >
-            {['No credit card required', '5-minute setup', 'Used by 500+ institutes'].map((item) => (
+            {['Google & Email OTP Auth', 'Invite-Code Approvals', 'Run Multiple Orgs & Roles'].map((item) => (
               <span key={item} className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-green-400" />
                 {item}
@@ -554,7 +388,6 @@ export default function LandingPage() {
           </motion.div>
         </div>
 
-        {/* Scroll Indicator */}
         <motion.div
           className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
           animate={{ y: [0, 8, 0] }}
@@ -565,14 +398,13 @@ export default function LandingPage() {
         </motion.div>
       </section>
 
-      {/* ── FEATURES ─────────────────────────────────── */}
       <section id="features" className="py-28 px-6 relative">
         <div className="max-w-7xl mx-auto">
           <FadeIn className="text-center mb-16">
             <span className="text-violet-400 text-sm font-semibold tracking-widest uppercase">Features</span>
             <h2 className="text-4xl sm:text-5xl font-bold mt-3 mb-4">Everything You Need</h2>
             <p className="text-white/40 text-lg max-w-xl mx-auto">
-              From enrollment to payroll — Academia handles the full lifecycle of your institute.
+              From invite-code enrollment to automated payroll — Academia handles the full lifecycle of your institute.
             </p>
           </FadeIn>
 
@@ -583,9 +415,7 @@ export default function LandingPage() {
                   whileHover={{ y: -6, scale: 1.02 }}
                   className="group relative p-6 rounded-2xl border border-white/8 bg-white/3 hover:border-white/15 hover:bg-white/5 transition-all duration-300 cursor-default overflow-hidden"
                 >
-                  {/* Gradient bg on hover */}
                   <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-br ${f.color} rounded-2xl`} style={{ opacity: 0.04 }} />
-
                   <div className={`inline-flex p-3 rounded-xl ${f.bg} mb-4`}>
                     <f.icon className={`w-6 h-6 ${f.text}`} />
                   </div>
@@ -598,9 +428,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── HOW IT WORKS ─────────────────────────────── */}
       <section id="how-it-works" className="py-24 px-6 relative overflow-hidden">
-        {/* bg line */}
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-violet-500/20 to-transparent" />
         </div>
@@ -633,7 +461,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── STATS ─────────────────────────────────────── */}
       <section id="stats" className="py-24 px-6 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-violet-900/20 via-indigo-900/20 to-cyan-900/20 pointer-events-none" />
 
@@ -664,7 +491,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── TESTIMONIALS ─────────────────────────────── */}
       <section id="testimonials" className="py-24 px-6">
         <div className="max-w-6xl mx-auto">
           <FadeIn className="text-center mb-16">
@@ -684,7 +510,7 @@ export default function LandingPage() {
                       <Star key={j} className="w-4 h-4 fill-amber-400 text-amber-400" />
                     ))}
                   </div>
-                  <p className="text-white/70 text-sm leading-relaxed mb-5">"{t.text}"</p>
+                  <p className="text-white/70 text-sm leading-relaxed mb-5">&ldquo;{t.text}&rdquo;</p>
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-bold">
                       {t.name[0]}
@@ -701,7 +527,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── CTA ───────────────────────────────────────── */}
       <section className="py-24 px-6">
         <div className="max-w-4xl mx-auto">
           <FadeIn>
@@ -709,7 +534,6 @@ export default function LandingPage() {
               className="relative rounded-3xl overflow-hidden p-12 text-center"
               whileHover={{ scale: 1.01 }}
             >
-              {/* Animated BG */}
               <div className="absolute inset-0 bg-gradient-to-br from-violet-900/60 via-indigo-900/60 to-cyan-900/40 border border-violet-500/20 rounded-3xl" />
               <FloatingOrb className="w-72 h-72 bg-violet-600 -top-20 -left-20" />
               <FloatingOrb className="w-60 h-60 bg-indigo-600 -bottom-10 -right-10" delay={2} />
@@ -719,7 +543,7 @@ export default function LandingPage() {
                   Ready to Modernize<br />Your Institute?
                 </h2>
                 <p className="text-white/50 text-lg mb-8 max-w-lg mx-auto">
-                  Join hundreds of institutes already using Academia. Free setup, no hidden fees.
+                  Start an organization or join a batch with an invite code in seconds.
                 </p>
                 <div className="flex flex-wrap gap-4 justify-center">
                   <Link href="/register">
@@ -728,7 +552,7 @@ export default function LandingPage() {
                       whileTap={{ scale: 0.97 }}
                       className="flex items-center gap-2.5 px-8 py-4 bg-white text-violet-900 font-bold rounded-2xl text-base"
                     >
-                      Register Your Institute
+                      Create Free Account
                       <ArrowRight className="w-4 h-4" />
                     </motion.button>
                   </Link>
@@ -749,7 +573,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── FOOTER ────────────────────────────────────── */}
       <footer className="border-t border-white/8 py-12 px-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
