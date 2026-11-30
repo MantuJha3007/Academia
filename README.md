@@ -1,1086 +1,925 @@
-# Academia — Tuition Management ERP
+# Academia — Multi-Tenant Tuition Management ERP
 
-A full-stack ERP system built for tuition institutes in India.
-It manages students, teachers, batches, fees, payroll, attendance, leaves, and reviews.
+A full-stack ERP system built for tuition institutes in India.  
+Manage organizations, batches, students, teachers, fees, payroll, attendance, leaves, and reviews — all in one place.
+
+> **Built with:** Express 5 · Mongoose 9 · TypeScript 7 · Next.js 16 · React 19 · Zustand 5 · MongoDB Atlas
 
 ---
 
 ## Table of Contents
 
-1. What Is This Project?
-2. Tech Stack
-3. Project Structure Overview
-4. Backend Deep Dive
-5. Frontend Deep Dive
-6. How to Run Locally
-7. Environment Variables
-8. API Endpoints Reference
-9. User Roles
-10. Data Flow (How a Request Travels)
-11. Concepts for Beginners
+1. [What Is This Project?](#what-is-this-project)
+2. [Architecture Overview](#architecture-overview)
+3. [Tech Stack](#tech-stack)
+4. [Project Structure](#project-structure)
+5. [Database Models](#database-models)
+6. [Authentication System](#authentication-system)
+7. [API Endpoints Reference](#api-endpoints-reference)
+8. [Frontend Routes](#frontend-routes)
+9. [How to Run Locally](#how-to-run-locally)
+10. [Environment Variables](#environment-variables)
+11. [Google Cloud Setup](#google-cloud-setup)
+12. [Demo Accounts](#demo-accounts)
+13. [Key Concepts for New Contributors](#key-concepts-for-new-contributors)
+14. [File Count Summary](#file-count-summary)
 
 ---
 
 ## What Is This Project?
 
-Imagine you run a coaching center. Every month you need to:
-- Track which students attended which classes
-- Calculate how much each teacher should be paid (based on hours taught)
-- Send fee reminders to students
-- Approve teacher leaves
-- See if your center is making a profit
+Academia is a **multi-tenant coaching ERP**. A single deployment can serve many independent tuition institutes (organizations), each with their own batches, teachers, and students.
 
-**Academia does all of this automatically.**
+**Key use-cases:**
+- An institute owner creates an organization, adds batches, and invites teachers and students via invite codes
+- Teachers log lectures and mark attendance
+- Students track their attendance, pay fees, and rate their teachers weekly
+- Owners approve leaves, review payroll, and monitor profit dashboards
 
-There are 3 types of users:
+**What makes it different from a simple role-based app:**
 
-| Role    | Who                        | What They Can Do                                    |
-|---------|----------------------------|-----------------------------------------------------|
-| Owner   | Institute principal/director | See all dashboards, manage everyone, approve leaves |
-| Teacher | Tutor                      | Log lectures, mark attendance, apply for leave      |
-| Student | Enrolled learner           | See attendance, pay fees, rate teachers             |
+| Concept | Detail |
+|---|---|
+| No fixed global roles | A user has no "OWNER / TEACHER / STUDENT" column in their profile |
+| Context-based permissions | Roles are stored per-batch via the `Enrollment` model (`role: TEACHER \| STUDENT`) |
+| Organization ownership | A user is an owner of an org if `Organization.ownerId === user._id` |
+| Multi-org support | One user can own multiple orgs, teach in some batches, and study in others simultaneously |
+| Invite-code enrollment | Batches have a unique invite code; users request to join and owners approve/reject |
+
+---
+
+## Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                          FRONTEND                               │
+│  Next.js 16 (App Router)  ·  React 19  ·  Zustand 5           │
+│                                                                 │
+│  Auth Store (in-memory access token + refresh via httpOnly      │
+│  cookie) → axiosInstance (Bearer injection + 401 retry) →      │
+│  API calls to backend                                           │
+└──────────────────────────┬──────────────────────────────────────┘
+                           │ HTTP (port 3000 → 5000)
+┌──────────────────────────▼──────────────────────────────────────┐
+│                           BACKEND                               │
+│  Express 5  ·  TypeScript 7  ·  Mongoose 9                     │
+│                                                                 │
+│  authMiddleware → orgGuard → controller → service → MongoDB    │
+│                                                                 │
+│  Token strategy:                                                │
+│    Access token  — 15 min, in-memory on client                 │
+│    Refresh token — 7 days, httpOnly cookie, rotated on use      │
+│    Sessions tracked in DB (Session model) for logout-all        │
+└──────────────────────────┬──────────────────────────────────────┘
+                           │
+┌──────────────────────────▼──────────────────────────────────────┐
+│                        MongoDB Atlas                            │
+│  Collections: User, Organization, Batch, Enrollment,           │
+│  EnrollmentRequest, Session, Otp, Fee, LectureLog,             │
+│  Attendance, Leave, Review                                      │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Auth flow — two paths:**
+
+```
+Email + Password                    Google OAuth
+     │                                   │
+ POST /register                   GET /auth/google
+ → 6-digit OTP sent via Gmail     → Google consent screen
+ POST /verify-email               GET /auth/google/callback
+ → account activated              → user upserted, session created
+     │                                   │
+     └─────────── POST /login ───────────┘
+                      │
+              { accessToken }  (in response body)
+              refreshToken     (httpOnly cookie, 7d, rotated)
+                      │
+              Client stores accessToken in Zustand (in-memory only)
+              axiosInstance injects it as Bearer on every request
+              On 401 → calls POST /refresh-token → gets new pair
+```
 
 ---
 
 ## Tech Stack
 
-### Backend (the brain that stores data)
+### Backend
 
-| Tool                | What It Does                                              |
-|---------------------|-----------------------------------------------------------|
-| Node.js             | Runs JavaScript on the server                             |
-| Express.js          | Creates the web API (the routes students/teachers call)   |
-| TypeScript          | JavaScript with types - catches mistakes before they happen |
-| MongoDB             | Database - stores all users, fees, attendance records     |
-| Mongoose            | Makes it easy to talk to MongoDB from code                |
-| bcryptjs            | Encrypts passwords so they are never stored in plain text |
-| jsonwebtoken (JWT)  | Creates login tokens - like a digital ID card             |
+| Package | Version | Purpose |
+|---|---|---|
+| Node.js | v18+ | JavaScript runtime |
+| Express | ^5.2 | HTTP framework |
+| TypeScript | ^7.0 | Type safety |
+| Mongoose | ^9.8 | MongoDB ODM |
+| bcryptjs | ^3.0 | Password hashing |
+| jsonwebtoken | ^9.0 | JWT creation & verification |
+| googleapis | ^190 | Gmail API for OTP emails + Google OAuth |
+| zod | ^4.4 | Request validation schemas |
+| cookie-parser | ^1.4 | Parse httpOnly refresh token cookies |
+| tsx | ^4.23 | TypeScript runner for dev |
 
-### Frontend (the face users see)
+### Frontend
 
-| Tool          | What It Does                                        |
-|---------------|-----------------------------------------------------|
-| Next.js 14    | React framework with file-based routing             |
-| React         | Builds the UI with reusable components              |
-| TypeScript    | Type safety on the frontend too                     |
-| Tailwind CSS  | Utility-first CSS - style with class names          |
-| Shadcn/UI     | Pre-built beautiful components                      |
-| Framer Motion | Smooth animations for the landing page              |
-| Zustand       | Lightweight state management (stores the logged-in user) |
-| Axios         | Makes HTTP requests to the backend                  |
-| Recharts      | Beautiful charts for dashboards                     |
-| Sonner        | Toast notifications (the success popups)            |
+| Package | Version | Purpose |
+|---|---|---|
+| Next.js | 16.2.11 | React framework (App Router + Turbopack) |
+| React | 19.2 | UI library |
+| Zustand | ^5.0 | Global state (auth store) |
+| Axios | ^1.18 | HTTP client with interceptors |
+| Recharts | ^3.10 | Dashboard charts |
+| shadcn/ui | ^4.14 | Pre-built UI components (via @base-ui/react) |
+| Framer Motion | ^12.42 | Landing page animations |
+| Sonner | ^2.0 | Toast notifications |
+| Tailwind CSS | ^4 | Utility-first styling |
+| lucide-react | ^1.25 | Icon set |
 
 ---
 
-## Project Structure Overview
+## Project Structure
 
 ```
 Academia/
-|-- tuition-backend/        <- The server (Node.js + Express + MongoDB)
-|   |-- src/
-|       |-- config/         <- DB connection + environment setup
-|       |-- controllers/    <- Business logic for each feature
-|       |-- middleware/     <- Auth checks that run before routes
-|       |-- models/         <- Database schemas (what data looks like)
-|       |-- routes/         <- URL paths that users call
-|       |-- services/       <- Complex calculations (payroll, profit)
-|       |-- utils/          <- Helper functions
-|       |-- server.ts       <- App entry point - starts everything
-|       |-- seed.ts         <- Populates database with demo data
-|
-|-- tuition-frontend/       <- The website (Next.js + React)
-    |-- app/                <- Pages (each folder = one URL)
-    |   |-- landing/        <- Home page
-    |   |-- login/          <- Login page
-    |   |-- register/       <- Registration page (all 3 roles)
-    |   |-- owner/          <- Owner-only pages
-    |   |-- teacher/        <- Teacher-only pages
-    |   |-- student/        <- Student-only pages
-    |-- components/         <- Reusable UI pieces
-    |-- hooks/              <- Custom React hooks
-    |-- lib/                <- Utility functions
-    |-- store/              <- Global state (Zustand)
-    |-- types/              <- TypeScript type definitions
+├── tuition-backend/
+│   └── src/
+│       ├── config/
+│       │   ├── db.ts              # MongoDB connection (connectDB)
+│       │   └── env.ts             # Typed env vars with startup validation
+│       ├── controllers/
+│       │   ├── authController.ts        # register, verify-email, login, Google OAuth, me
+│       │   ├── organizationController.ts# CRUD + dashboard + members
+│       │   ├── enrollmentController.ts  # request, approve, reject, direct enroll
+│       │   ├── batchController.ts       # create, get, timetable, invite-code
+│       │   ├── userController.ts        # get, update, delete (org-scoped)
+│       │   ├── attendanceController.ts  # start/end lecture, mark attendance, report
+│       │   ├── feeController.ts         # generate fees, pay, profit dashboard
+│       │   ├── payrollController.ts     # per-teacher and all-teachers payroll
+│       │   ├── reviewController.ts      # submit + get teacher reviews
+│       │   └── leaveController.ts       # apply, approve, get
+│       ├── middleware/
+│       │   ├── authMiddleware.ts  # Reads Session model, attaches req.user
+│       │   ├── orgGuard.ts        # requireOrgOwner / requireOrgMemberOrOwner
+│       │   └── errorHandler.ts    # Global 500 catcher
+│       ├── models/
+│       │   ├── User.ts            # No role field — context-based roles via Enrollment
+│       │   ├── Organization.ts    # ownerId, name, description, isActive
+│       │   ├── Batch.ts           # organizationId, inviteCode, inviteCodeActive
+│       │   ├── Enrollment.ts      # userId, batchId, role (TEACHER|STUDENT), status
+│       │   ├── EnrollmentRequest.ts # pending join requests with invite code
+│       │   ├── Session.ts         # refresh token store for rotation + logout-all
+│       │   ├── Otp.ts             # 6-digit codes with expiry for email verification
+│       │   ├── Fee.ts             # student fees per batch per month
+│       │   ├── LectureLog.ts      # start/end time, duration, teacher + batch
+│       │   ├── Attendance.ts      # per-lecture per-student present/absent
+│       │   ├── Leave.ts           # teacher leave requests
+│       │   └── Review.ts          # weekly student→teacher ratings (1-5)
+│       ├── routes/
+│       │   ├── authRoutes.ts      # mounted at /api/auth
+│       │   ├── organizationRoutes.ts # mounted at /api/orgs
+│       │   ├── enrollmentRoutes.ts   # mounted at /api/enroll
+│       │   ├── batchRoutes.ts        # mounted at /api/batches
+│       │   ├── userRoutes.ts         # mounted at /api/users
+│       │   ├── feeRoutes.ts          # mounted at /api/fees
+│       │   ├── attendanceRoutes.ts   # mounted at /api (→ /lectures/* and /attendance/*)
+│       │   ├── payrollRoutes.ts      # mounted at /api/payroll
+│       │   ├── reviewRoutes.ts       # mounted at /api/reviews
+│       │   └── leaveRoutes.ts        # mounted at /api/leave
+│       ├── services/
+│       │   ├── emailService.ts    # Gmail HTTP API — sends OTP emails
+│       │   ├── googleAuthService.ts # OAuth2 client setup
+│       │   ├── payrollService.ts  # hours × rate calculation
+│       │   ├── feeSplitService.ts # monthly/quarterly fee splitting
+│       │   └── profitCalcService.ts # revenue − payroll
+│       ├── utils/
+│       │   ├── apiResponse.ts     # sendSuccess / sendError helpers
+│       │   ├── authHelpers.ts     # shared auth utilities
+│       │   ├── otp.ts             # 6-digit OTP generator
+│       │   ├── inviteCode.ts      # random invite code generator
+│       │   └── dateUtils.ts       # getWeekLabel, getMonthRange
+│       ├── server.ts              # App entry point
+│       └── seed.ts                # Seeds demo data (org, batches, users)
+│
+└── tuition-frontend/
+    ├── app/
+    │   ├── layout.tsx             # Root HTML shell, Toaster
+    │   ├── page.tsx               # / → smart redirect based on auth state
+    │   ├── landing/page.tsx       # Public marketing page
+    │   ├── login/page.tsx         # Email + Google login
+    │   ├── register/page.tsx      # Self-registration
+    │   ├── verify-email/page.tsx  # OTP entry after registration
+    │   ├── auth/callback/page.tsx # Google OAuth token receiver
+    │   ├── hub/page.tsx           # Org/batch selector after login
+    │   ├── join/page.tsx          # Join a batch via invite code
+    │   ├── org/create/page.tsx    # Create new organization
+    │   ├── org/[orgId]/
+    │   │   ├── layout.tsx         # Sidebar + org-owner auth guard
+    │   │   ├── dashboard/page.tsx # Revenue, payroll, profit charts
+    │   │   ├── batches/page.tsx   # Create & manage batches
+    │   │   ├── requests/page.tsx  # Approve/reject enrollment requests
+    │   │   ├── members/page.tsx   # All teachers + students in org
+    │   │   ├── fees/page.tsx      # Fee generation + payment tracking
+    │   │   ├── payroll/page.tsx   # Teacher payroll by month
+    │   │   └── leave/page.tsx     # Leave approval center
+    │   └── batch/[batchId]/
+    │       ├── layout.tsx         # Sidebar + batch-member auth guard
+    │       ├── page.tsx           # Batch overview
+    │       ├── lectures/page.tsx  # Start/end lectures, mark attendance
+    │       ├── leave/page.tsx     # Teacher: apply leave / Student: view
+    │       ├── fees/page.tsx      # Student fee history
+    │       └── review/page.tsx    # Student→teacher weekly rating
+    ├── components/
+    │   ├── shared/Sidebar.tsx     # Context-aware nav (org mode vs batch mode)
+    │   └── ui/                    # shadcn/ui components (button, card, dialog…)
+    ├── hooks/
+    │   ├── useAuth.ts             # Auth guard hook — redirects if not authenticated
+    │   └── useFetch.ts            # Generic data-fetching hook with loading/error
+    ├── lib/
+    │   ├── axiosInstance.ts       # Pre-configured Axios: baseURL, Bearer injection, 401 refresh
+    │   ├── dateUtils.ts           # formatDate, getWeekLabel
+    │   └── utils.ts               # cn() — Tailwind class merger
+    ├── store/
+    │   └── authStore.ts           # Zustand: accessToken (in-memory), user, orgs, enrollments
+    └── types/
+        ├── user.ts                # AuthUser, Organization, Enrollment interfaces
+        ├── batch.ts               # Batch, TimetableSlot interfaces
+        └── fee.ts                 # Fee interface
 ```
 
 ---
 
-## Backend (tuition-backend/)
+## Database Models
 
-### src/server.ts - Entry Point
+### User
 
-This is where everything starts. When you run `npm run dev`, Node.js executes this file.
+No `role` field. Roles are assigned per-batch via `Enrollment`.
 
-What it does:
-1. Creates the Express app
-2. Sets up CORS (allows the frontend to call the backend)
-3. Connects to MongoDB
-4. Registers all the routes (URLs)
-5. Adds a special public route: GET /api/public/batches (no login needed)
-6. Starts listening on port 5000
+| Field | Type | Notes |
+|---|---|---|
+| name | String | Required |
+| email | String | Unique, lowercase |
+| passwordHash | String | Optional (not set for Google-only accounts) |
+| designation | String | e.g. "Principal", "Math Teacher" |
+| hourlyRate | Number | Used for teacher payroll calculation |
+| studentDetails | Object | `feePaymentType` (LUMP_SUM/MONTHLY/QUARTERLY), `parentContact` |
+| verified | Boolean | Must be `true` to log in via email+password |
+| googleId | String | Sparse unique — Google OAuth ID |
+| avatar | String | URL from Google profile picture |
+| authProvider | Enum | `local` / `google` / `both` |
+| isActive | Boolean | Soft-delete flag |
 
-Think of it like the reception desk of a hotel - everything goes through it first.
+### Organization
 
-### src/seed.ts - Demo Data Seeder
+| Field | Type | Notes |
+|---|---|---|
+| name | String | Required |
+| ownerId | ObjectId → User | The creating user; determines ownership |
+| description | String | Optional |
+| isActive | Boolean | Soft-delete flag |
 
-Fills the database with sample data for testing.
-Run it once: `npx ts-node src/seed.ts`
+### Batch
 
-Creates: 1 Owner, 2 Teachers, 3 Students, 2 Batches, sample fees and lecture logs.
+| Field | Type | Notes |
+|---|---|---|
+| organizationId | ObjectId → Organization | Required |
+| name | String | e.g. "Class 10 Mathematics (Morning)" |
+| standard | String | Grade/class |
+| subject | String | Subject name |
+| totalCourseFee | Number | Total fee for the entire course |
+| timetable | Array of `{day, startTime, endTime}` | Weekly schedule slots |
+| inviteCode | String | Unique, uppercase — used to join the batch |
+| inviteCodeActive | Boolean | Owner can disable joining |
 
----
+### Enrollment
 
-### Config Files
+Bridges users to batches. One record per user per batch.
 
-**src/config/db.ts**
-Connects to MongoDB. Contains one function: connectDB() which reads the MongoDB URL from .env.
-If the connection fails, the server stops immediately (nothing works without a database).
+| Field | Type | Notes |
+|---|---|---|
+| userId | ObjectId → User | |
+| batchId | ObjectId → Batch | |
+| role | Enum | `TEACHER` or `STUDENT` |
+| status | Enum | `ACTIVE` or `REMOVED` |
+| joinedAt | Date | |
 
-**src/config/env.ts**
-Reads and validates environment variables. Instead of writing `process.env.JWT_SECRET`
-everywhere (which could be undefined), this file reads all env vars once and exports them safely.
-If any required env var is missing, the server throws an error on startup.
+> Compound unique index on `{userId, batchId}` — a user can only be enrolled once per batch.
 
----
+### EnrollmentRequest
 
-### Models (Database Schemas)
+Pending join requests submitted via invite code.
 
-A model is a blueprint for how data is stored in MongoDB.
-Like a form template - it defines what fields exist and their types.
+| Field | Type | Notes |
+|---|---|---|
+| userId | ObjectId → User | Requesting user |
+| batchId | ObjectId → Batch | Target batch |
+| inviteCode | String | The code used to request |
+| role | Enum | `TEACHER` or `STUDENT` |
+| status | Enum | `PENDING` / `APPROVED` / `REJECTED` |
 
-**src/models/User.ts**
-Represents every person in the system (Owner, Teacher, or Student).
+### Session
 
-| Field        | Type     | Description                                    |
-|--------------|----------|------------------------------------------------|
-| name         | String   | Full name                                      |
-| email        | String   | Unique email address                           |
-| passwordHash | String   | Encrypted password (NEVER stored as plain text)|
-| role         | Enum     | OWNER, TEACHER, or STUDENT                     |
-| designation  | String   | Job title (e.g., Principal, Math Teacher)      |
-| hourlyRate   | Number   | Teachers only - how much per hour of lecture   |
-| batchId      | ObjectId | Students only - which batch they are in        |
-| isActive     | Boolean  | Soft delete - deactivated users stay in DB     |
+Tracks active refresh tokens for secure rotation and `logout-all`.
 
-**src/models/Batch.ts**
-Represents a class/batch (e.g., Class 10 Mathematics Morning Batch).
-Fields: name, standard (grade), subject, teacherId, totalCourseFee, timetable (array of days + times).
+| Field | Type | Notes |
+|---|---|---|
+| userId | ObjectId → User | |
+| tokenHash | String | bcrypt-hashed refresh token |
+| expiresAt | Date | 7 days from creation; indexed with TTL |
+| userAgent | String | Browser/client identifier |
 
-**src/models/Fee.ts**
-Represents a fee record - how much a student owes.
-Fields: studentId, batchId, month, amount, status (PENDING or PAID), paidAt.
+### Otp
 
-**src/models/LectureLog.ts**
-Records every lecture a teacher conducts.
-Fields: teacherId, batchId, startTime, endTime, durationHours (auto-calculated), status.
-Foundation for payroll: teacher pay = sum(durationHours x hourlyRate)
+Short-lived email verification codes.
 
-**src/models/Attendance.ts**
-Records whether a student was present or absent for each lecture.
-Fields: lectureId, studentId, present (Boolean), markedAt.
+| Field | Type | Notes |
+|---|---|---|
+| userId | ObjectId → User | |
+| code | String | 6-digit numeric string |
+| expiresAt | Date | 10 minutes; TTL indexed |
 
-**src/models/Leave.ts**
-A teacher leave application.
-Fields: teacherId, date, reason, status (PENDING/APPROVED/REJECTED), approvedBy.
+### Fee
 
-**src/models/Review.ts**
-A student weekly rating for their teacher.
-Fields: studentId, teacherId, weekLabel (e.g., 2026-07-W3), rating (1-5), comment.
+| Field | Type | Notes |
+|---|---|---|
+| studentId | ObjectId → User | |
+| batchId | ObjectId → Batch | |
+| month | String | e.g. `"2026-07"` |
+| amount | Number | |
+| status | Enum | `PENDING` or `PAID` |
+| paidAt | Date | Set when owner marks as paid |
 
----
+### LectureLog
 
-### Routes
+| Field | Type | Notes |
+|---|---|---|
+| teacherId | ObjectId → User | |
+| batchId | ObjectId → Batch | |
+| startTime | Date | |
+| endTime | Date | Set when teacher ends the lecture |
+| durationHours | Number | Auto-calculated: `(endTime - startTime) / 3600000` |
+| status | Enum | `ACTIVE` or `ENDED` |
 
-A route is a URL path. When the frontend calls GET /api/users,
-Express finds the matching route and runs the corresponding code.
+### Leave
 
-**src/routes/authRoutes.ts** - No authentication required
+| Field | Type | Notes |
+|---|---|---|
+| teacherId | ObjectId → User | |
+| batchId | ObjectId → Batch | Which batch context |
+| date | Date | Requested leave date |
+| reason | String | |
+| status | Enum | `PENDING` / `APPROVED` / `REJECTED` |
+| approvedBy | ObjectId → User | Owner who acted on request |
 
-| Method | URL                  | What it does                                |
-|--------|----------------------|---------------------------------------------|
-| POST   | /api/auth/login      | Accepts email + password, returns JWT token |
-| POST   | /api/auth/register   | Creates new account (Owner/Teacher/Student) |
+### Review
 
-**src/routes/userRoutes.ts** - Owner only
-
-| Method | URL               | What it does                  |
-|--------|-------------------|-------------------------------|
-| POST   | /api/users/register | Owner creates a new user     |
-| GET    | /api/users        | List all users                |
-| GET    | /api/users/:id    | Get one user by ID            |
-| PUT    | /api/users/:id    | Update user details           |
-| DELETE | /api/users/:id    | Soft-delete (deactivate) user |
-
-**src/routes/batchRoutes.ts**
-
-| Method | URL                       | Who   | What it does               |
-|--------|---------------------------|-------|----------------------------|
-| POST   | /api/batches/create       | Owner | Create a new batch         |
-| GET    | /api/batches              | All   | List all batches           |
-| GET    | /api/batches/:id          | All   | Get batch + enrolled students |
-| PUT    | /api/batches/:id          | Owner | Update batch info          |
-| PUT    | /api/batches/:id/timetable| Owner | Update class schedule      |
-
-**src/routes/feeRoutes.ts**
-
-| Method | URL                | Who     | What it does               |
-|--------|--------------------|---------|----------------------------|
-| POST   | /api/fees/generate | Owner   | Generate monthly fees      |
-| GET    | /api/fees          | Owner   | List all fees              |
-| GET    | /api/fees/my       | Student | See own fee history        |
-| PUT    | /api/fees/:id/pay  | Owner   | Mark a fee as paid         |
-
-**src/routes/attendanceRoutes.ts**
-
-| Method | URL                             | Who     | What it does               |
-|--------|---------------------------------|---------|----------------------------|
-| POST   | /api/lectures/start             | Teacher | Start a lecture session    |
-| PUT    | /api/lectures/:id/end           | Teacher | End an active lecture      |
-| POST   | /api/attendance/mark            | Teacher | Mark students present/absent|
-| GET    | /api/attendance/report/:studentId | All   | Get attendance history     |
-
-**src/routes/payrollRoutes.ts**
-
-| Method | URL                         | Who          | What it does              |
-|--------|-----------------------------|--------------|---------------------------|
-| GET    | /api/payroll/teacher/:id    | Owner/Teacher| Payout for specific month |
-| GET    | /api/payroll/summary        | Owner        | All teachers payroll      |
-
-**src/routes/reviewRoutes.ts**
-
-| Method | URL                          | Who     | What it does              |
-|--------|------------------------------|---------|---------------------------|
-| POST   | /api/reviews                 | Student | Submit weekly rating      |
-| GET    | /api/reviews/teacher/:id     | Owner   | View reviews for teacher  |
-
-**src/routes/leaveRoutes.ts**
-
-| Method | URL                    | Who     | What it does              |
-|--------|------------------------|---------|---------------------------|
-| POST   | /api/leave/apply       | Teacher | Submit leave request      |
-| GET    | /api/leave/my          | Teacher | Own leave history         |
-| GET    | /api/leave             | Owner   | All leave requests        |
-| PUT    | /api/leave/:id/approve | Owner   | Approve or reject leave   |
+| Field | Type | Notes |
+|---|---|---|
+| studentId | ObjectId → User | |
+| teacherId | ObjectId → User | |
+| batchId | ObjectId → Batch | |
+| weekLabel | String | `"2026-07-W3"` — unique key to prevent duplicate weekly ratings |
+| rating | Number | 1–5 stars |
+| comment | String | Optional text |
 
 ---
 
-### Controllers
+## Authentication System
 
-A controller is the actual code that runs when a route is hit.
-Routes just map URLs to functions - controllers contain the functions.
+### Two auth paths
 
-**src/controllers/authController.ts**
-- login: Finds user by email, checks password with bcrypt, creates JWT token.
-- register: Validates role, hashes password, creates user, returns JWT immediately (auto-login).
+```
+┌─ Email + Password ──────────────────────────────────────────┐
+│  POST /api/auth/register   → creates unverified user        │
+│                            → sends 6-digit OTP via Gmail    │
+│  POST /api/auth/verify-email { email, otp }                 │
+│                            → marks user verified            │
+│                            → returns { accessToken }        │
+│                            → sets refreshToken httpOnly cookie│
+│  POST /api/auth/login      → checks password + verified flag │
+│                            → returns { accessToken }         │
+│                            → sets refreshToken httpOnly cookie│
+└──────────────────────────────────────────────────────────────┘
 
-**src/controllers/userController.ts**
-CRUD operations for users. Only callable by an Owner (enforced by roleGuard middleware).
+┌─ Google OAuth ───────────────────────────────────────────────┐
+│  GET  /api/auth/google         → redirects to Google         │
+│  GET  /api/auth/google/callback                              │
+│         → upserts user (creates or links Google account)    │
+│         → marks verified = true                             │
+│         → creates Session, issues tokens                    │
+│         → redirects to FRONTEND_URL/auth/callback?token=... │
+│  Frontend /auth/callback reads ?token= param                │
+│         → calls loginWithToken(token) on authStore          │
+└──────────────────────────────────────────────────────────────┘
+```
 
-**src/controllers/batchController.ts**
-Handles creating and fetching batches.
-getBatchById also fetches all students enrolled in that batch.
+### Token rotation
 
-**src/controllers/feeController.ts**
-- generateFees: Creates a fee record for every student in a batch for a given month.
-- payFee: Marks a specific fee record as PAID with a timestamp.
-- getMyFees: Students fetch their own fee history (filtered by their userId).
+- **Access token:** 15 min lifetime, returned in JSON body, stored in-memory (Zustand) only — never in `localStorage`
+- **Refresh token:** 7 day lifetime, stored as httpOnly cookie; rotated on every use; old token is immediately invalidated in the `Session` collection
+- **logout-all:** Deletes all `Session` records for the user, invalidating every device simultaneously
 
-**src/controllers/attendanceController.ts**
-- startLecture: Creates a LectureLog with startTime = now, status = ACTIVE.
-- endLecture: Sets endTime = now, calculates durationHours, sets status = ENDED.
-- markAttendance: Creates one Attendance record per student (present or absent).
-- getAttendanceReport: Returns a student attendance grouped by batch.
+### Middleware chain
 
-**src/controllers/payrollController.ts**
-Calls payrollService to sum all lecture hours for a teacher in a given month.
-Returns: total hours, hourly rate, and calculated payout amount.
-
-**src/controllers/reviewController.ts**
-- submitReview: Students submit a 1-5 star rating for their teacher.
-- getTeacherReviews: Returns all reviews for a teacher with calculated average rating.
-
-**src/controllers/leaveController.ts**
-- applyLeave: Teacher submits a leave request (date + reason).
-- approveLeave: Owner updates status to APPROVED or REJECTED.
-- getAllLeaves: Owner sees all requests; Teacher sees only their own.
-
----
-
-### Middleware
-
-Middleware is code that runs BEFORE the route handler.
-Like a security guard at a club - it checks your ID before letting you in.
-
-**src/middleware/authMiddleware.ts**
-authenticate - Reads the "Authorization: Bearer <token>" header, verifies the JWT,
-and attaches the user info to req.user.
-If there is no valid token -> returns 401 Unauthorized. No exceptions.
-
-**src/middleware/roleGuard.ts**
-requireRole(...roles) - Checks that the logged-in user has one of the allowed roles.
-Example: requireRole('OWNER') blocks Teachers and Students from that route.
-
-The two middlewares work together:
-  First: authenticate (who are you?)
-  Then: roleGuard (are you allowed here?)
-
-**src/middleware/errorHandler.ts**
-Global error catcher. If any controller throws an unexpected error,
-this catches it and sends a clean 500 Internal Server Error response.
-Prevents the server from crashing.
+```
+Request
+  │
+  ▼
+authMiddleware.authenticate
+  Reads Authorization: Bearer <token>
+  Looks up Session in DB (not just jwt.verify)
+  Sets req.user = { userId, sessionId }
+  │
+  ▼
+orgGuard (optional — org-scoped routes only)
+  requireOrgOwner('orgId')      → 403 if not org.ownerId
+  requireOrgMemberOrOwner(...)  → 403 if neither owner nor enrolled
+  │
+  ▼
+Controller
+```
 
 ---
 
-### Services
+## API Endpoints Reference
 
-A service contains pure business logic - no HTTP request or response objects.
-Controllers call services when the calculation is complex enough to deserve its own file.
+All endpoints are prefixed with `/api`. Timestamps are ISO 8601.
 
-**src/services/payrollService.ts**
-Calculates teacher payout for a month:
-  payout = sum(lecture.durationHours) x teacher.hourlyRate
-Queries LectureLog for a teacher in the given month, sums hours, multiplies by rate.
+### Auth — `/api/auth`
 
-**src/services/feeSplitService.ts**
-Handles fee splitting logic for multiple payment tranches (monthly, quarterly, etc.).
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/register` | — | Create account; sends OTP to email |
+| POST | `/verify-email` | — | Submit OTP to activate account |
+| POST | `/resend-otp` | — | Resend a fresh OTP to email |
+| POST | `/login` | — | Email+password login; sets cookie |
+| GET | `/google` | — | Redirect to Google OAuth consent screen |
+| GET | `/google/callback` | — | Google callback; redirects to frontend |
+| POST | `/refresh-token` | cookie | Rotate refresh token; returns new access token |
+| POST | `/logout` | cookie | Delete current session |
+| POST | `/logout-all` | Bearer | Delete all sessions for this user |
+| GET | `/me` | Bearer | Returns user profile + organizations + enrollments |
 
-**src/services/profitCalcService.ts**
-Calculates institute profit for a given month:
-  profit = totalFeesCollected - totalTeacherPayroll
-Queries all PAID fees and all teacher payrolls for the month.
+### Organizations — `/api/orgs`
 
----
+All routes require Bearer token.
 
-### Utils
+| Method | Path | Guard | Description |
+|---|---|---|---|
+| POST | `/` | Authenticated | Create a new organization |
+| GET | `/mine` | Authenticated | List orgs where caller is owner |
+| GET | `/:orgId` | Member or Owner | Get org details |
+| PUT | `/:orgId` | Owner only | Update org name/description |
+| DELETE | `/:orgId` | Owner only | Deactivate org (soft delete) |
+| GET | `/:orgId/members` | Owner only | List all enrolled users across org batches |
+| GET | `/:orgId/dashboard` | Owner only | Revenue, payroll, profit stats |
+| POST | `/:orgId/batches` | Owner only | Create a new batch inside this org |
+| GET | `/:orgId/batches` | Owner only | List all batches in this org |
+| GET | `/:orgId/requests` | Owner only | List pending enrollment requests |
 
-**src/utils/apiResponse.ts**
-Two tiny helper functions:
-- sendSuccess(res, data, message) - sends a 200 OK response
-- sendError(res, message, statusCode) - sends an error response
-Ensures every API response has the same shape:
-  { "success": true, "data": {}, "message": "OK" }
-The frontend can always check response.success to know if it worked.
+### Enrollments — `/api/enroll`
 
-**src/utils/dateUtils.ts**
-- getWeekLabel(date) returns "2026-07-W3" (used as unique key for weekly reviews)
-- getMonthRange(year, month) returns { start: Date, end: Date } for filtering by month
+All routes require Bearer token.
 
----
+| Method | Path | Description |
+|---|---|---|
+| POST | `/request` | Submit a join request using an invite code |
+| GET | `/my-requests` | View your own pending/past requests |
+| GET | `/my-batches` | List batches you are enrolled in |
+| GET | `/requests` | (Owner) View enrollment requests for their orgs |
+| PUT | `/requests/:id/approve` | (Owner) Approve a pending request |
+| PUT | `/requests/:id/reject` | (Owner) Reject a pending request |
+| POST | `/direct` | (Owner) Directly enroll a user without a request |
+| DELETE | `/:enrollmentId` | Remove an enrollment |
 
-## Frontend (tuition-frontend/)
+### Batches — `/api/batches`
 
-How Next.js routing works: Every folder/page.tsx file becomes a URL.
-  app/login/page.tsx             -> http://localhost:3000/login
-  app/owner/dashboard/page.tsx   -> http://localhost:3000/owner/dashboard
-  app/owner/batches/page.tsx     -> http://localhost:3000/owner/batches
+All routes require Bearer token.
 
-### Root App Files
+| Method | Path | Description |
+|---|---|---|
+| POST | `/create` | Create batch (org ownership verified via `organizationId` in body) |
+| GET | `/` | List batches you own or are enrolled in |
+| GET | `/:id` | Get batch details + timetable |
+| PUT | `/:id` | (Org Owner) Update batch details |
+| PUT | `/:id/timetable` | (Org Owner) Replace timetable slots |
+| POST | `/:id/regenerate-code` | (Org Owner) Generate a new random invite code |
+| PATCH | `/:id/toggle-code` | (Org Owner) Enable/disable invite code joining |
 
-**app/layout.tsx - Root Layout**
-Wraps every single page in the app.
-Sets the HTML <head> with page title and meta description,
-imports the Inter font, applies the dark theme class,
-and renders the Toaster (notification popups) globally.
-Think of it like a picture frame - every page goes inside this frame.
+### Users — `/api/users`
 
-**app/icon.tsx - Dynamic Favicon (32x32)**
-Uses Next.js ImageResponse API to generate the browser tab favicon programmatically.
-Renders a violet-to-indigo gradient rounded square with a white graduation cap icon.
-Automatically discovered by Next.js App Router - no manual configuration needed.
+All routes require Bearer token.
 
-**app/apple-icon.tsx - Apple Touch Icon (180x180)**
-Same design as the favicon but 180x180 pixels.
-Used when users save the site to their iPhone or iPad home screen.
+| Method | Path | Description |
+|---|---|---|
+| GET | `/?orgId=&role=` | List users scoped to an org (filter by TEACHER/STUDENT) |
+| GET | `/:id` | Get one user (self or org owner) |
+| PUT | `/:id` | Update user profile (self or org owner) |
+| DELETE | `/:id` | Deactivate user or remove from org batches |
 
-**app/page.tsx - Root Redirect**
-Not a real visible page - just logic to redirect:
-- If NOT logged in -> redirect to /landing
-- If logged in as Owner -> redirect to /owner/dashboard
-- If logged in as Teacher -> redirect to /teacher/dashboard
-- If logged in as Student -> redirect to /student/dashboard
-Shows an animated spinner while figuring out where to send the user.
+### Fees — `/api/fees`
 
-**app/globals.css - Global Styles**
-Sets up Tailwind CSS base styles.
-Defines CSS custom properties (colors, border radii) used by Shadcn UI components.
-Dark mode is the default for the entire app.
+All routes require Bearer token.
 
----
+| Method | Path | Description |
+|---|---|---|
+| POST | `/generate` | (Org Owner) Generate monthly fee records for a batch |
+| PUT | `/pay/:dueId` | (Org Owner) Mark a fee record as PAID |
+| GET | `/profit?orgId=` | (Org Owner) Revenue minus payroll profit dashboard |
+| GET | `/student/:studentId` | Student's fee history (self or org owner) |
 
-### Public Pages
+### Lectures & Attendance — `/api`
 
-**app/landing/page.tsx - Landing Page (/landing)**
-The public home page. First thing unauthenticated users see. Very visual and animated.
+All routes require Bearer token.
 
-Sections in this page:
-| Section      | What it renders                                              |
-|--------------|--------------------------------------------------------------|
-| Navbar       | Fixed top bar with Register dropdown + Login dropdown        |
-| ParticleField| Canvas-based animated network of connected floating dots     |
-| Hero         | Big headline, typewriter animation, 2 CTA buttons           |
-| Features     | 6 feature cards with icons and hover glow effects           |
-| How It Works | 3-step alternating layout with icons                        |
-| Stats        | 4 animated counters (500+ institutes, 12k+ students, etc.)  |
-| Testimonials | 3 quote cards with star ratings                             |
-| CTA          | Final "Register Your Institute" call-to-action section      |
-| Footer       | Logo and navigation links                                   |
+| Method | Path | Description |
+|---|---|---|
+| POST | `/lectures/start` | (Batch Teacher) Start a lecture session |
+| PUT | `/lectures/:id/end` | (Batch Teacher) End a lecture and calculate hours |
+| POST | `/attendance/mark` | (Batch Teacher) Mark students present/absent for a lecture |
+| GET | `/attendance/report/:studentId` | Get student attendance grouped by batch |
 
-The Navbar has two hover dropdowns:
-- Register button -> shows Owner Register / Teacher Register / Student Register
-- Login button -> shows Owner Login / Teacher Login / Student Login
+### Payroll — `/api/payroll`
 
-Special animations used:
-- ParticleField: canvas with dots that connect when close to each other
-- Typewriter: cycles through: Classes -> Teachers -> Payments -> Institute
-- FloatingOrb: animated gradient blobs drifting in the background
-- FadeIn: each section fades up when scrolled into view (Framer Motion)
-- Counter: numbers count up from 0 when the stats section appears on screen
-- Scroll progress bar at the top of the page
+All routes require Bearer token.
 
-**app/login/page.tsx - Login Page**
-Role-aware login with 3 tabs at the top of the card.
+| Method | Path | Description |
+|---|---|---|
+| GET | `/?orgId=` | (Org Owner) Payroll summary for all teachers in org |
+| GET | `/:teacherId?orgId=` | Per-teacher payroll (org owner or teacher themselves) |
 
-| Tab     | Color  | Demo Email            | Demo Password |
-|---------|--------|-----------------------|---------------|
-| Owner   | Violet | owner@academia.com    | owner123      |
-| Teacher | Blue   | priya@academia.com    | teacher123    |
-| Student | Green  | aarav@academia.com    | student123    |
+### Reviews — `/api/reviews`
 
-Each tab has its own gradient color theme, icon, and an auto-fill button
-that fills in the demo credentials with one click.
-URL parameter ?role=teacher pre-selects the Teacher tab automatically.
-On successful login -> redirects to the matching dashboard.
-Wrapped in <Suspense> because it reads URL search params (Next.js requirement).
+All routes require Bearer token.
 
-**app/register/page.tsx - Register Page**
-Role-aware registration. 3 tabs at the top: Owner / Teacher / Student.
-URL parameter ?role=student pre-selects the Student tab.
+| Method | Path | Description |
+|---|---|---|
+| POST | `/submit` | (Enrolled Student) Submit weekly star rating for teacher |
+| GET | `/teacher/:teacherId` | Org Owner or teacher — view all reviews + average |
 
-Left panel shows:
-- Role icon + title
-- List of perks for that role
-- "Already have an account?" link to the login page
+### Leave — `/api/leave`
 
-Right panel shows the form with fields unique to each role:
+All routes require Bearer token.
 
-| Tab     | Form Fields                                      |
-|---------|--------------------------------------------------|
-| Owner   | Name, Email, Designation, Password, Confirm      |
-| Teacher | Name, Email, Designation, Hourly Rate, Password  |
-| Student | Name, Email, Batch Picker, Password, Confirm     |
+| Method | Path | Description |
+|---|---|---|
+| POST | `/apply` | (Teacher) Submit a leave request |
+| GET | `/my` | (Teacher) Own leave history |
+| GET | `/` | (Org Owner) All leave requests in their orgs |
+| PUT | `/:id/approve` | (Org Owner) Approve or reject a leave request |
 
-The Student batch picker:
-- Fetches batches from GET /api/public/batches (no auth required)
-- Shows each batch as a card with name, class, subject, and fee
-- Student taps a card to select it (highlighted in green when selected)
+### Miscellaneous
 
-After successful registration -> auto-logs in -> redirects to the role dashboard.
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/health` | — | Server health check `{ status: "ok", timestamp }` |
 
 ---
 
-### Owner Pages (app/owner/)
+## Frontend Routes
 
-**app/owner/layout.tsx**
-Wraps all owner pages with the Sidebar navigation.
-Auth guard: if the logged-in user is not an OWNER, immediately redirect to /login.
+### Static Pages
 
-**app/owner/dashboard/page.tsx**
-Main owner dashboard overview. Shows:
-- 4 stat cards: Total Students, Active Teachers, Monthly Fees Collected, Net Profit
-- Revenue vs Payroll bar chart (last 6 months) using Recharts
-- Month selector to view historical data for any previous month
+| Route | Page | Description |
+|---|---|---|
+| `/` | Root redirect | Smart redirect based on auth state and org/batch context |
+| `/landing` | Landing page | Public marketing page with animations |
+| `/login` | Login | Email+password or Google OAuth |
+| `/register` | Register | Self-registration form |
+| `/verify-email` | OTP entry | 6-digit code entry after registration |
+| `/auth/callback` | OAuth callback | Receives Google OAuth token from backend |
+| `/hub` | Hub | Lists all orgs you own and batches you're enrolled in |
+| `/join` | Join batch | Enter an invite code to request batch access |
+| `/org/create` | Create org | Form to create a new organization |
 
-**app/owner/users/page.tsx**
-User management panel. Owner can:
-- Search users by name or email (search input)
-- Filter by role: All / Owner / Teacher / Student
-- See each user: name, email, designation, batch (for students), active status
-- Add new users via a modal dialog form
-- Deactivate (soft delete) users
+### Organization Pages — `/org/[orgId]/*`
 
-**app/owner/batches/page.tsx**
-Batch management. Owner can:
-- Create new batches: name, standard (grade), subject, assigned teacher, fee, timetable
-- See each batch as a card with enrolled student count
-- Edit timetable (add/remove class schedule slots)
+Requires the caller to be the organization's owner.
 
-**app/owner/fees/page.tsx**
-Fee management. Owner can:
-- Generate fees for a batch + month (creates one fee record per enrolled student)
-- Filter the fee list by student name, batch, or status (PENDING/PAID)
-- Mark individual fees as paid with one click (records payment timestamp)
+| Route | Description |
+|---|---|
+| `/org/[orgId]/dashboard` | Revenue, payroll, profit charts (Recharts) |
+| `/org/[orgId]/batches` | Create batches, manage invite codes |
+| `/org/[orgId]/requests` | Approve or reject enrollment requests |
+| `/org/[orgId]/members` | View all teachers and students in org |
+| `/org/[orgId]/fees` | Generate monthly fees, mark payments |
+| `/org/[orgId]/payroll` | Teacher payroll by month |
+| `/org/[orgId]/leave` | Leave approval center |
 
-**app/owner/payroll/page.tsx**
-Payroll dashboard. Owner can:
-- Select a month to view payroll for that period
-- See a table of all teachers: name, designation, total hours, hourly rate, total payout
-- The totals are calculated by querying LectureLog records for that month
+### Batch Pages — `/batch/[batchId]/*`
 
-**app/owner/leave/page.tsx**
-Leave approval center. Shows:
-- Pending requests: teacher name, date, reason, Approve button, Reject button
-- Past decisions: history of all approved and rejected leaves with decision dates
+Visible to enrolled members (teachers and students) of the batch.
 
----
-
-### Teacher Pages (app/teacher/)
-
-**app/teacher/layout.tsx**
-Wraps teacher pages with Sidebar and auth guard for TEACHER role.
-
-**app/teacher/dashboard/page.tsx**
-Teacher personal dashboard:
-- This month payout (hours x hourly rate = total)
-- Total lectures conducted this month
-- Weekly hours bar chart showing daily lecture hours
-- Leave request status overview (pending, approved, rejected counts)
-
-**app/teacher/lecture/page.tsx**
-The most important teacher page. Workflow:
-1. Teacher selects a batch from a dropdown
-2. Clicks "Start Lecture" -> LectureLog created with startTime = now
-3. During the lecture, attendance list appears with all enrolled students
-4. Teacher checks checkboxes for present students
-5. Clicks "End Lecture" -> endTime recorded, duration calculated
-6. Clicks "Submit Attendance" -> one Attendance record saved per student
-7. Past lectures table shows previous session history with durations
-
-**app/teacher/leave/page.tsx**
-Leave management for the teacher:
-- Submit leave: date picker + reason text area
-- Leave history: table showing date, reason, status badge (PENDING/APPROVED/REJECTED)
-
----
-
-### Student Pages (app/student/)
-
-**app/student/layout.tsx**
-Sidebar + auth guard for STUDENT role.
-
-**app/student/dashboard/page.tsx**
-Student personal dashboard:
-- Overall attendance percentage (present days / total lecture days)
-- Total fee amount currently pending (unpaid fees)
-- Monthly attendance chart (bar chart)
-- Timetable for their enrolled batch (upcoming class schedule)
-
-**app/student/fees/page.tsx**
-Student fee history:
-- List of all fee records (each month the batch fee was generated)
-- Each row: month, amount, status badge (PAID in green / PENDING in amber)
-- For paid fees: shows the date payment was recorded
-
-**app/student/review/page.tsx**
-Teacher rating system:
-- Star rating widget (1-5 stars, click to select)
-- Optional text comment field
-- Submit button -> calls POST /api/reviews
-- Can only submit once per week (backend checks weekLabel for duplicates)
-- Shows their own past reviews in a list below the form
-
----
-
-### Components (components/)
-
-**components/shared/Sidebar.tsx**
-The navigation sidebar shared across all 3 portals (Owner, Teacher, Student).
-
-Navigation links shown per role:
-  OWNER:   Dashboard, Users, Batches, Fees, Payroll, Leave Approvals
-  TEACHER: Dashboard, Lecture Log, Leave
-  STUDENT: Dashboard, My Fees, Rate Teacher
-
-Other features:
-- Reads logged-in user name and role from authStore (Zustand)
-- Highlights the currently active page link
-- Logout button clears the auth store and localStorage, redirects to /landing
-- On mobile: collapses to take less space
-
-**components/ui/ - Shadcn UI Components**
-These are pre-built, beautifully styled React components.
-They come from the shadcn/ui library (built on Radix UI primitives).
-You do not need to write CSS for these - just import and use.
-
-| Component    | What it renders                                          |
-|--------------|----------------------------------------------------------|
-| button.tsx   | A styled button (variants: default, outline, ghost)      |
-| input.tsx    | A styled text input field                                |
-| label.tsx    | A styled form label                                      |
-| card.tsx     | A container card (CardHeader, CardContent, CardFooter)   |
-| badge.tsx    | Small colored label (PAID, PENDING, APPROVED, etc.)      |
-| dialog.tsx   | A modal popup window (can contain any content)           |
-| select.tsx   | A dropdown select component                              |
-| table.tsx    | Data table (TableHead, TableRow, TableCell, etc.)        |
-| skeleton.tsx | Gray animated placeholder while data is loading          |
-| sonner.tsx   | Wrapper for the Sonner toast notification library        |
-| textarea.tsx | Multi-line text input (for leave reasons, comments)      |
-
----
-
-### Hooks (hooks/)
-
-A hook is a special React function whose name starts with "use".
-It lets you tap into React features (state, side-effects) from any component.
-Custom hooks are reusable pieces of logic you extract to avoid code repetition.
-
-**hooks/useFetch.ts**
-The most-used hook in the entire frontend. Used on almost every page.
-
-How to use it:
-  const { data, loading, error, refetch } = useFetch<User[]>('/users');
-
-What it returns:
-- data: the actual data from the API (or null while loading)
-- loading: true while the request is in progress
-- error: error message if the request failed
-- refetch: call this function to reload the data
-
-Without this hook you would write the same fetch + loading + error handling
-code over and over again on every page. This hook does it once, reusably.
-
-**hooks/useAuth.ts**
-Reads the auth store to check if the user is logged in.
-If not authenticated -> redirects to /login.
-Used inside layout.tsx files to protect all the portal routes.
-
----
-
-### Lib (lib/)
-
-**lib/axiosInstance.ts**
-A pre-configured Axios instance. ALL API calls in the app go through this single object.
-
-Why configure Axios once instead of using fetch everywhere?
-1. Sets the baseURL automatically (reads NEXT_PUBLIC_API_URL from .env.local)
-2. Request interceptor: reads the JWT from authStore and adds it to every request header
-   Authorization: Bearer eyJhbGci... (you never add this manually in any component)
-3. Response interceptor: if the server returns 401 Unauthorized (token expired/invalid),
-   it automatically clears the auth store and redirects the user to /login
-
-Think of axiosInstance as the middleman between your React components and the server.
-
-**lib/dateUtils.ts**
-Frontend date helper functions:
-- formatDate(date) -> "24 July 2026" (formatted for Indian users)
-- getWeekLabel(date) -> "2026-07-W4" (unique identifier for the current week,
-  used as the key to prevent duplicate weekly reviews)
-
-**lib/utils.ts**
-Contains one function: cn()
-It merges Tailwind CSS class names together correctly.
-Example: cn("text-red-500", isActive && "text-green-500") -> "text-green-500"
-Used internally by all Shadcn components to handle conditional classes.
-
----
-
-### Store (store/)
-
-**store/authStore.ts**
-Global authentication state using Zustand.
-
-What Zustand is: A tiny global state manager. Think of it as a global variable
-that any React component anywhere in the app can read or update.
-Without it you would have to pass user data as props through every component (prop drilling).
-
-What it stores:
-  user           - the logged-in user { id, name, email, role, designation }
-  token          - the JWT string (e.g., "eyJhbGci...")
-  isAuthenticated - boolean (true if logged in)
-
-Actions available:
-  login(user, token)   - Saves user + token to Zustand state AND to localStorage
-  logout()             - Clears Zustand state AND localStorage, redirects to /landing
-  hydrateFromStorage() - Called once on app startup, reads localStorage to restore session
-
-Why localStorage? So you stay logged in when you refresh the page or open a new tab.
-Without localStorage, every page refresh would log you out.
-
----
-
-### Types (types/)
-
-TypeScript types define the shape of your data objects.
-They are like contracts: if you declare a user has "name: string",
-TypeScript will catch typos like "user.nme" at compile time, not at runtime.
-
-**types/user.ts**
-Defines AuthUser interface (the logged-in user stored in Zustand):
-  id, name, email, role ('OWNER' | 'TEACHER' | 'STUDENT'), designation (optional)
-
-**types/batch.ts**
-Defines Batch interface used across owner and teacher pages:
-  _id, name, standard, subject, teacherId, totalCourseFee, timetable (array of slots)
-Also defines TimetableSlot: { day, startTime, endTime }
-
-**types/fee.ts**
-Defines Fee interface used in fee management pages:
-  _id, studentId (with name), batchId (with name), month, amount, status, paidAt
+| Route | Visible To | Description |
+|---|---|---|
+| `/batch/[batchId]` | All members | Batch overview, timetable |
+| `/batch/[batchId]/lectures` | Teacher | Start/end lectures, mark attendance |
+| `/batch/[batchId]/leave` | Teacher | Apply for leave; Student: view schedule |
+| `/batch/[batchId]/fees` | Student | Personal fee history and status |
+| `/batch/[batchId]/review` | Student | Submit weekly teacher rating (once per week) |
 
 ---
 
 ## How to Run Locally
 
 ### Prerequisites
-- Node.js v18 or higher
-- MongoDB installed locally OR a free MongoDB Atlas cluster
-- npm (comes with Node.js)
 
-### Step 1: Clone the project
-```
+- **Node.js** v18 or higher (`node --version`)
+- **npm** v9+ (bundled with Node.js)
+- **MongoDB Atlas** account (free tier works) — OR a local MongoDB instance
+- **Google Cloud project** (required for OTP emails and Google sign-in — see [Google Cloud Setup](#google-cloud-setup))
+
+---
+
+### Step 1: Clone & install
+
+```bash
 git clone <your-repo-url>
 cd Academia
-```
 
-### Step 2: Set up the Backend
-
-```
+# Install backend dependencies
 cd tuition-backend
 npm install
 
-# Create a .env file with these values:
-# MONGODB_URI=mongodb://localhost:27017/academia
-# JWT_SECRET=any_long_random_string_here
-# PORT=5000
-# NODE_ENV=development
-# FRONTEND_URL=http://localhost:3000
-
-# Optional: seed the database with demo data
-npx ts-node src/seed.ts
-
-# Start the backend development server
-npm run dev
-# Server starts at http://localhost:5000
-```
-
-### Step 3: Set up the Frontend
-
-```
-cd tuition-frontend
+# Install frontend dependencies
+cd ../tuition-frontend
 npm install
-
-# Create a .env.local file with:
-# NEXT_PUBLIC_API_URL=http://localhost:5000/api
-
-# Start the frontend development server
-npm run dev
-# Frontend starts at http://localhost:3000
 ```
 
-### Step 4: Open in Browser
+---
 
-Navigate to http://localhost:3000
-You will be redirected to the landing page.
+### Step 2: Configure environment variables
 
-Demo Login Credentials (available after seeding):
+**Backend** — create `tuition-backend/.env` (see [Environment Variables](#environment-variables) for all keys):
 
-| Role    | Email                  | Password    |
-|---------|------------------------|-------------|
-| Owner   | owner@academia.com     | owner123    |
-| Teacher | priya@academia.com     | teacher123  |
-| Student | aarav@academia.com     | student123  |
+```bash
+cp tuition-backend/.env.example tuition-backend/.env   # if the example exists
+# Then edit the file and fill in real values
+```
+
+**Frontend** — create `tuition-frontend/.env.local`:
+
+```
+NEXT_PUBLIC_API_URL=http://localhost:5000/api
+```
+
+---
+
+### Step 3: Seed demo data
+
+```bash
+cd tuition-backend
+npm run seed
+```
+
+This creates one organization, two batches, one owner, two teachers, and three students — all with `verified: true` so email+password login works immediately.
+
+---
+
+### Step 4: Start the servers
+
+Open two terminals:
+
+**Terminal 1 — backend:**
+
+```bash
+cd tuition-backend
+npm run dev
+# → Server running on http://localhost:5000
+```
+
+**Terminal 2 — frontend:**
+
+```bash
+cd tuition-frontend
+npm run dev
+# → Frontend running on http://localhost:3000
+```
+
+---
+
+### Step 5: Open in browser
+
+Navigate to **http://localhost:3000** — you will be redirected to the landing page.
+
+Log in with one of the [demo accounts](#demo-accounts) or register a new account.
+
+---
+
+### Production build
+
+```bash
+# Backend
+cd tuition-backend
+npm run build          # tsc → dist/
+npm start              # node dist/server.js
+
+# Frontend
+cd tuition-frontend
+npm run build          # Next.js production build
+npm start              # Serves on port 3000
+```
 
 ---
 
 ## Environment Variables
 
-### Backend (tuition-backend/.env)
+### Backend — `tuition-backend/.env`
 
-```
-# MongoDB connection string
-MONGODB_URI=mongodb://localhost:27017/academia
+```env
+# ─── Required ─────────────────────────────────────────────────────────────────
 
-# Secret key for signing JWT tokens
-# Make this long and random! Never share it.
-JWT_SECRET=your_super_secret_key_here_at_least_32_chars
+# MongoDB connection string (Atlas or local)
+MONGO_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/academia
 
-# Port the backend server runs on
+# Secret used to sign access + refresh JWT tokens — make it long and random
+JWT_SECRET=your_super_secret_key_here_at_least_32_characters
+
+# Port the backend listens on
 PORT=5000
 
-# Environment mode (development or production)
-NODE_ENV=development
+# ─── Google (required for OTP emails + Google sign-in) ────────────────────────
 
-# URL of the frontend (used for CORS configuration)
+# From Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client ID
+GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-xxxx
+
+# Long-lived refresh token for the Gmail-sending Google account
+# (see Google Cloud Setup section for how to generate this)
+GOOGLE_REFRESH_TOKEN=1//xxxx
+
+# Gmail address that OTP emails are sent FROM
+GOOGLE_USER=your-sending-account@gmail.com
+
+# Must exactly match the URI registered in Google Cloud Console
+GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
+
+# Frontend URL for CORS and OAuth redirect
 FRONTEND_URL=http://localhost:3000
+
+# ─── Optional ─────────────────────────────────────────────────────────────────
+
+# Set to "production" in deployed environments
+NODE_ENV=development
 ```
 
-### Frontend (tuition-frontend/.env.local)
+> **Never commit `.env` to Git.** Both `.gitignore` files already exclude it.
 
-```
-# Full URL to the backend API
+### Frontend — `tuition-frontend/.env.local`
+
+```env
+# Full URL to the backend API (no trailing slash)
 NEXT_PUBLIC_API_URL=http://localhost:5000/api
 ```
 
-IMPORTANT: Never commit .env or .env.local files to Git!
-They contain secret keys. Both .gitignore files already exclude them.
+---
+
+## Google Cloud Setup
+
+You need a Google Cloud project to enable:
+1. **Gmail API** — sends OTP verification emails via `GOOGLE_REFRESH_TOKEN`
+2. **Google OAuth** — powers the "Sign in with Google" button
+
+### Step 1: Create a project
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com)
+2. Create a new project (e.g. "Academia Dev")
+
+### Step 2: Enable APIs
+
+Go to **APIs & Services → Library** and enable:
+- **Gmail API**
+- **Google+ API** (or People API)
+
+### Step 3: Configure OAuth Consent Screen
+
+1. **APIs & Services → OAuth consent screen**
+2. User Type: **External**
+3. Fill in: App name, User support email, Developer contact
+4. Add scopes: `email`, `profile`, `https://www.googleapis.com/auth/gmail.send`
+5. Add your Gmail address as a **Test user**
+
+### Step 4: Create OAuth 2.0 Credentials
+
+1. **APIs & Services → Credentials → Create Credentials → OAuth 2.0 Client ID**
+2. Application type: **Web application**
+3. Authorized redirect URIs: `http://localhost:5000/api/auth/google/callback`
+4. Copy **Client ID** and **Client Secret** into `.env`
+
+### Step 5: Generate a Refresh Token for Gmail API
+
+The backend needs a long-lived refresh token to send emails from your Gmail account.
+
+**Option A: OAuth Playground (easiest)**
+
+1. Go to [developers.google.com/oauthplayground](https://developers.google.com/oauthplayground)
+2. Click the ⚙ gear icon → check **"Use your own OAuth credentials"**
+3. Enter your Client ID and Secret
+4. In Step 1 select scope: `https://www.googleapis.com/auth/gmail.send`
+5. Click **"Authorize APIs"** → sign in with your Gmail account
+6. In Step 2 → **"Exchange authorization code for tokens"**
+7. Copy the `refresh_token` value → paste as `GOOGLE_REFRESH_TOKEN` in `.env`
+
+> **Important:** Google testing-mode refresh tokens expire after **7 days**. Publish your OAuth consent screen to production or add your email as a verified test user to avoid expiry.
 
 ---
 
-## API Endpoints Reference
+## Demo Accounts
 
-### Public (No Authentication Required)
-```
-POST /api/auth/login              Login with email + password, returns JWT
-POST /api/auth/register           Self-register as Owner, Teacher, or Student
-GET  /api/public/batches          List all batches (used by student register form)
-GET  /api/health                  Server health check { status: "ok" }
-```
+After running `npm run seed` in the backend:
 
-### Authenticated - Owner Only
-```
-POST   /api/users/register          Create a new user account
-GET    /api/users                   List all users (filter: ?role=TEACHER)
-GET    /api/users/:id               Get one user by ID
-PUT    /api/users/:id               Update user details
-DELETE /api/users/:id               Deactivate (soft-delete) a user
+| Role | Email | Password | Context |
+|---|---|---|---|
+| Org Owner | `owner@academia.com` | `owner123` | Owns "Demo Institute", manages all batches |
+| Teacher | `priya@academia.com` | `teacher123` | Enrolled as TEACHER in Mathematics batch |
+| Teacher | `rahul@academia.com` | `teacher123` | Enrolled as TEACHER in Science batch |
+| Student | `aarav@academia.com` | `student123` | Enrolled in Mathematics batch |
+| Student | `meera@academia.com` | `student123` | Enrolled in Mathematics batch |
+| Student | `rohan@academia.com` | `student123` | Enrolled in Science batch |
 
-POST   /api/batches/create          Create a new batch
-PUT    /api/batches/:id             Update batch details
-PUT    /api/batches/:id/timetable   Update timetable for a batch
-
-POST   /api/fees/generate           Generate monthly fees for a batch
-GET    /api/fees                    List all fee records
-PUT    /api/fees/:id/pay            Mark a fee as paid
-
-GET    /api/payroll/summary         All teachers payroll for a month
-GET    /api/reviews/teacher/:id     All reviews for a specific teacher
-
-GET    /api/leave                   All leave requests (all teachers)
-PUT    /api/leave/:id/approve       Approve or reject a leave request
-```
-
-### Authenticated - Teacher Only
-```
-POST /api/lectures/start            Start a new lecture session
-PUT  /api/lectures/:id/end          End an active lecture
-POST /api/attendance/mark           Mark attendance for all students in a lecture
-GET  /api/payroll/teacher/:id       Get own payroll for a month
-POST /api/leave/apply               Submit a leave request
-GET  /api/leave/my                  View own leave history
-```
-
-### Authenticated - Student Only
-```
-GET  /api/fees/my                   View own fee history
-GET  /api/attendance/report/:id     View own attendance report
-POST /api/reviews                   Submit a weekly teacher rating
-```
-
-### Authenticated - All Roles
-```
-GET  /api/batches                   List all batches
-GET  /api/batches/:id               Get batch details + enrolled students
-GET  /api/attendance/report/:id     Get a student attendance report
-```
+> All seeded accounts have `verified: true` and can log in immediately via email+password.
 
 ---
 
-## User Roles
+## Key Concepts for New Contributors
 
-### How the Authentication System Works
+### Why no `role` field on User?
 
-```
-Step 1: User submits login form (email + password)
-        |
-        v
-Step 2: Backend finds user by email, verifies password with bcrypt.compare()
-        |
-        v
-Step 3: Backend creates a JWT: jwt.sign({ userId, role, email }, JWT_SECRET)
-        JWT is valid for 7 days
-        |
-        v
-Step 4: JWT returned to frontend, stored in Zustand + localStorage
-        |
-        v
-Step 5: User navigates to any protected page
-        Every Axios request automatically adds:
-        Header: Authorization: Bearer eyJhbGci...
-        (The axiosInstance request interceptor does this automatically)
-        |
-        v
-Step 6: Express receives the request
-        authMiddleware runs: jwt.verify(token, JWT_SECRET) -> req.user = { userId, role }
-        |
-        v
-Step 7: roleGuard runs: checks req.user.role is in the allowed roles list
-        If yes -> controller function runs
-        If no  -> returns 403 Forbidden
-```
-
-### Frontend Route Protection
-
-The layout.tsx files for each portal contain an auth guard:
-- app/owner/layout.tsx:   if user.role !== 'OWNER' -> redirect to /login?role=owner
-- app/teacher/layout.tsx: if user.role !== 'TEACHER' -> redirect to /login?role=teacher
-- app/student/layout.tsx: if user.role !== 'STUDENT' -> redirect to /login?role=student
-
-So even if a student types http://localhost:3000/owner/dashboard in their browser,
-they will be instantly redirected to the login page.
-
----
-
-## Data Flow: How a Request Travels
-
-Example: A teacher clicks "End Lecture" on the lecture page.
+Traditional RBAC stores `role: 'TEACHER'` on the user document. That breaks multi-tenancy — a person could teach at one institute and study at another. Academia solves this with `Enrollment`:
 
 ```
-1. Teacher clicks the "End Lecture" button on the page
-   |
-   v
-2. The React onClick handler fires:
-   axiosInstance.put('/lectures/abc123/end')
-   |
-   v
-3. axiosInstance request interceptor fires automatically:
-   Reads token from authStore
-   Adds header: "Authorization: Bearer eyJhbGci..."
-   |
-   v
-4. HTTP PUT request sent to:
-   http://localhost:5000/api/lectures/abc123/end
-   |
-   v
-5. Express router matches the URL to the route handler
-   |
-   v
-6. authMiddleware runs:
-   - Reads the Authorization header
-   - Decodes the JWT: { userId: "123", role: "TEACHER" }
-   - Sets req.user = { userId: "123", role: "TEACHER" }
-   |
-   v
-7. requireRole("TEACHER") middleware runs:
-   - Checks req.user.role === "TEACHER"
-   - Match! Allowed to continue.
-   |
-   v
-8. attendanceController.endLecture() function runs:
-   - Finds LectureLog where _id = "abc123"
-   - Sets endTime = new Date()
-   - Calculates: durationHours = (endTime - startTime) / 3600000
-   - Saves the updated document to MongoDB
-   - Calls sendSuccess(res, updatedLecture, "Lecture ended")
-   |
-   v
-9. HTTP Response sent back:
-   { "success": true, "data": { ...lectureData }, "message": "Lecture ended" }
-   |
-   v
-10. axiosInstance receives the response, returns it to the component
-    |
-    v
-11. React component updates its state
-    UI re-renders showing "Lecture Ended" status badge
-    |
-    v
-12. Sonner toast appears in the top-right corner:
-    "Lecture ended successfully!"
+User ──→ Enrollment (role: TEACHER) ──→ Batch A (org: School 1)
+     └──→ Enrollment (role: STUDENT) ──→ Batch B (org: College X)
 ```
 
----
+The backend checks the calling user's enrollment record (not a user field) to determine what they can do in a given batch context.
 
-## Concepts for Beginners
+### How the invite-code flow works
 
-### What is a JWT (JSON Web Token)?
-A JWT is like a digital wristband at a concert.
-- Buying a ticket (logging in) = you get a wristband (JWT token)
-- Showing the wristband at each ride (API call) = you prove who you are
-- The wristband has info on it (your name, role) = the JWT payload
-- The venue can read the wristband without calling the box office = stateless auth
-- The wristband expires after 7 days = token expiry
+```
+1. Owner creates a batch → inviteCode is auto-generated (e.g. "XK9T4A")
+2. Owner shares the code with users (WhatsApp, email, etc.)
+3. User goes to /join → enters the code
+4. Frontend calls POST /api/enroll/request { inviteCode }
+5. Backend creates an EnrollmentRequest (status: PENDING)
+6. Owner sees it at /org/[orgId]/requests → Approve or Reject
+7. On Approve → an Enrollment record is created (ACTIVE)
+8. User can now access the batch pages
+```
 
-### What is an API?
-API = Application Programming Interface.
-Think of it like a waiter at a restaurant:
-- You (frontend React app) are the customer
-- The waiter (API) takes your order (request)
-- The kitchen (backend + database) prepares the food (processes data)
-- The waiter brings back the food (response)
-You never go into the kitchen yourself - you only talk to the waiter.
+Owners can also directly enroll users without the request flow via POST `/api/enroll/direct`.
 
-### What is MongoDB?
-A database, but unlike Excel (rows and columns), it stores JSON-like documents.
-- Collection = like an Excel sheet (example: "users", "fees")
-- Document = like one row (example: one specific user record)
-But unlike Excel, documents can have nested objects and arrays inside them.
+### Access token is never stored in localStorage
 
-### What is TypeScript?
-JavaScript with type annotations added.
-Instead of: let age = 5
-You write: let age: number = 5
-If you then write: age = "hello" -> TypeScript shows a red error before the code runs.
-It is like spell-check but for data types. Catches bugs at development time, not in production.
+```
+Login response
+    │
+    ├── accessToken  → stored in Zustand (JavaScript memory only)
+    │                   lost on page refresh
+    │
+    └── refreshToken → httpOnly cookie (browser stores it, JS cannot read it)
+                       sent automatically by browser with withCredentials: true
 
-### What is Tailwind CSS?
-Instead of writing a separate .css file:
-  .myDiv { color: white; background-color: blue; padding: 16px; }
+On page refresh:
+    authStore.refreshSession() → POST /refresh-token (cookie sent automatically)
+    → receives new accessToken → stored in Zustand again
+```
 
-You add class names directly to the HTML element:
-  <div className="text-white bg-blue-500 p-4">
+This protects against XSS attacks: even if malicious JS runs on the page, it cannot steal the refresh token.
 
-Faster to write. Styles live right next to the component that uses them.
-No need to think of CSS class names.
+### How `axiosInstance` works
 
-### What is Zustand?
-A tiny state management library for React.
-Problem: if user.name is needed in 20 different components, you would normally pass it
-as a prop through every component in between (called prop drilling - very annoying).
-Solution: Store user.name in Zustand. Any component can read it directly without props.
+Every API call in the frontend goes through `lib/axiosInstance.ts`:
 
-### What is useEffect?
-A React hook that runs code after a component first appears on screen.
-Most common use: loading data when a page opens.
+1. **Request interceptor:** reads `accessToken` from Zustand → adds `Authorization: Bearer <token>` header automatically
+2. **Response interceptor:** if the server returns `401 Unauthorized` (token expired), it calls `refreshSession()` once and retries the original request with the new token
+3. If refresh also fails (cookie expired/revoked) → `clearAuth()` is called → user redirected to `/login`
 
-  useEffect(() => {
-    // This runs after the component appears
-    fetch('/api/data').then(response => setData(response))
-  }, []); // Empty array = run only once
+### Sidebar context
 
-### What is a soft delete?
-Instead of permanently deleting a database record (risky - cannot undo!),
-you just set a flag: isActive = false
-The user disappears from the UI but their data is still in the database.
-If you ever need to restore the account, you just set isActive = true again.
+The sidebar (`components/shared/Sidebar.tsx`) has two modes:
 
-### What is CORS?
-Cross-Origin Resource Sharing.
-Browsers block JavaScript from making requests to a different domain/port by default.
-Since frontend (localhost:3000) calls the backend (localhost:5000) - different ports = different origins.
-The backend must explicitly say "I allow requests from localhost:3000" by setting CORS headers.
-This is configured in server.ts using the cors() middleware.
-
-### What is a "middleware stack"?
-When a request comes in, it passes through a series of middleware functions one by one.
-Each middleware can:
-- Do something (like log the request, check auth, validate data)
-- Pass the request to the next middleware (by calling next())
-- Or stop and send a response (like returning 401 Unauthorized)
-
-The order in server.ts matters: CORS -> JSON parsing -> Routes -> Error handler
+- **Org mode** (`/org/[orgId]/*`): shows org-owner navigation (dashboard, batches, members, fees, payroll, leave)
+- **Batch mode** (`/batch/[batchId]/*`): shows context-aware batch navigation based on the caller's enrollment role (teacher sees lectures+leave; student sees fees+review)
 
 ---
 
 ## File Count Summary
 
-| Area                  | Count | Files                                                    |
-|-----------------------|-------|----------------------------------------------------------|
-| Backend models        | 7     | User, Batch, Fee, Leave, LectureLog, Review, Attendance  |
-| Backend controllers   | 8     | auth, user, batch, fee, attendance, payroll, review, leave|
-| Backend routes        | 8     | (same as controllers, one route file per feature)        |
-| Backend middleware    | 3     | authMiddleware, roleGuard, errorHandler                  |
-| Backend services      | 3     | payrollService, feeSplitService, profitCalcService       |
-| Backend utils         | 2     | apiResponse, dateUtils                                   |
-| Backend config        | 2     | db, env                                                  |
-| Frontend pages        | 13    | landing, login, register, 6 owner, 3 teacher, 3 student  |
-| Frontend layouts      | 4     | root, owner, teacher, student                            |
-| Frontend components   | 12    | 1 Sidebar + 11 Shadcn UI components                      |
-| Frontend hooks        | 2     | useFetch, useAuth                                        |
-| Frontend lib          | 3     | axiosInstance, dateUtils, utils                          |
-| Frontend types        | 3     | user, batch, fee                                         |
-| Frontend store        | 1     | authStore (Zustand global state)                         |
+| Area | Count | Key Files |
+|---|---|---|
+| Backend models | 12 | User, Organization, Batch, Enrollment, EnrollmentRequest, Session, Otp, Fee, LectureLog, Attendance, Leave, Review |
+| Backend controllers | 10 | auth, organization, enrollment, batch, user, attendance, fee, payroll, review, leave |
+| Backend routes | 10 | (one per controller) |
+| Backend middleware | 3 | authMiddleware, orgGuard, errorHandler |
+| Backend services | 5 | emailService, googleAuthService, payrollService, feeSplitService, profitCalcService |
+| Backend utils | 5 | apiResponse, authHelpers, otp, inviteCode, dateUtils |
+| Backend config | 2 | db, env |
+| Frontend pages | 21 | root, landing, login, register, verify-email, auth/callback, hub, join, org/create, 7× org/[orgId], 5× batch/[batchId] |
+| Frontend layouts | 3 | root, org/[orgId], batch/[batchId] |
+| Frontend hooks | 2 | useAuth, useFetch |
+| Frontend lib | 3 | axiosInstance, dateUtils, utils |
+| Frontend store | 1 | authStore (Zustand) |
+| Frontend types | 3 | user, batch, fee |
 
 ---
 
-Built with love for Indian tuition institutes.
-Simple. Fast. Practical.
+Built for Indian tuition institutes. Simple. Fast. Multi-tenant.
