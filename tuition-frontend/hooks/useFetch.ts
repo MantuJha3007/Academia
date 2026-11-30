@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import axiosInstance from '@/lib/axiosInstance';
+import { useAuthStore } from '@/store/authStore';
 
 interface FetchState<T> {
   data: T | null;
@@ -11,12 +12,18 @@ interface FetchState<T> {
 }
 
 export function useFetch<T>(url: string | null): FetchState<T> {
+  const isInitialized = useAuthStore((s) => s.isInitialized);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
   const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(url));
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
-    if (!url) return;
+    if (!url || !isInitialized || !isAuthenticated) {
+      if (!url) setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -30,7 +37,7 @@ export function useFetch<T>(url: string | null): FetchState<T> {
     } finally {
       setLoading(false);
     }
-  }, [url]);
+  }, [url, isInitialized, isAuthenticated]);
 
   useEffect(() => {
     fetchData();

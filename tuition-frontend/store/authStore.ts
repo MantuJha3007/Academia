@@ -1,52 +1,162 @@
 import { create } from 'zustand';
-import { AuthUser, UserRole } from '@/types/user';
+import axios from 'axios';
+import { AuthUser, Enrollment, Organization } from '@/types/user';
+
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+
+// Deduplicates concurrent refresh calls (e.g. React StrictMode double mounts or parallel 401s)
+// so refresh token rotation never collides.
+let inFlightRefresh: Promise<string | null> | null = null;
 
 interface AuthState {
   user: AuthUser | null;
-  token: string | null;
+  accessToken: string | null;
   isAuthenticated: boolean;
-  login: (user: AuthUser, token: string) => void;
-  logout: () => void;
-  hydrateFromStorage: () => void;
+  isInitialized: boolean;
+  organizations: Organization[];
+  enrollments: Enrollment[];
+
+  setAccessToken: (token: string | null) => void;
+  fetchProfile: (tokenOverride?: string) => Promise<void>;
+  loginWithToken: (accessToken: string) => Promise<void>;
+  refreshSession: () => Promise<string | null>;
+  logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
+  clearAuth: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
-  token: null,
+  accessToken: null,
   isAuthenticated: false,
+  isInitialized: false,
+  organizations: [],
+  enrollments: [],
 
-  login: (user, token) => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('auth_token', token);
-      localStorage.setItem('auth_user', JSON.stringify(user));
+  setAccessToken: (token) => set({ accessToken: token }),
+
+  clearAuth: () =>
+    set({
+      user: null,
+      accessToken: null,
+      isAuthenticated: false,
+      isInitialized: true,
+      organizations: [],
+      enrollments: [],
+    }),
+
+  fetchProfile: async (tokenOverride) => {
+    const token = tokenOverride ?? get().accessToken;
+    if (!token) {
+      set({
+        user: null,
+        isAuthenticated: false,
+        isInitialized: true,
+        organizations: [],
+        enrollments: [],
+      });
+      return;
     }
-    set({ user, token, isAuthenticated: true });
+
+    const res = await axios.get<{
+      data: {
+        user: AuthUser;
+        organizations: Organization[];
+        enrollments: Enrollment[];
+      };
+    }>(`${BASE_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      withCredentials: true,
+    });
+
+    const { user, organizations, enrollments } = res.data.data;
+    set({
+      user,
+      accessToken: token,
+      isAuthenticated: true,
+      isInitialized: true,
+      organizations: organizations || [],
+      enrollments: enrollments || [],
+    });
   },
 
-  logout: () => {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('auth_user');
-    }
-    set({ user: null, token: null, isAuthenticated: false });
+  loginWithToken: async (accessToken) => {
+    set({ accessToken });
+    await get().fetchProfile(accessToken);
   },
 
-  hydrateFromStorage: () => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('auth_token');
-      const userJson = localStorage.getItem('auth_user');
-      if (token && userJson) {
-        try {
-          const user = JSON.parse(userJson) as AuthUser;
-          set({ user, token, isAuthenticated: true });
-        } catch {
-          // invalid stored data — clear it
-          localStorage.removeItem('auth_token');
-          localStorage.removeItem('auth_user');
+  refreshSession: async () => {
+    if (inFlightRefresh) {
+      return inFlightRefresh;
+    }
+
+    inFlightRefresh = (async () => {
+      try {
+        const res = await axios.post<{ data: { accessToken: string } }>(
+          `${BASE_URL}/auth/refresh-token`,
+          {},
+          { withCredentials: true }
+        );
+        const newAccessToken = res.data.data.accessToken;
+        set({ accessToken: newAccessToken });
+
+        // Ensure profile is populated on first hydration
+        if (!get().user) {
+          await get().fetchProfile(newAccessToken);
+        } else {
+          set({ isAuthenticated: true, isInitialized: true });
         }
+
+        return newAccessToken;
+      } catch {
+        set({
+          user: null,
+          accessToken: null,
+          isAuthenticated: false,
+          isInitialized: true,
+          organizations: [],
+          enrollments: [],
+        });
+        return null;
+      } finally {
+        inFlightRefresh = null;
+      }
+    })();
+
+    return inFlightRefresh;
+  },
+
+  logout: async () => {
+    try {
+      await axios.post(`${BASE_URL}/auth/logout`, {}, { withCredentials: true });
+    } catch {
+      // ignore errors during logout
+    } finally {
+      get().clearAuth();
+      if (typeof window !== 'undefined') {
+        window.location.href = '/login';
+      }
+    }
+  },
+
+  logoutAll: async () => {
+    try {
+      const token = get().accessToken;
+      await axios.post(
+        `${BASE_URL}/auth/logout-all`,
+        {},
+        {
+          withCredentials: true,
+          ...(token && { headers: { Authorization: `Bearer ${token}` } }),
+        }
+      );
+    } catch {
+      // ignore errors during logout-all
+    } finally {
+      get().clearAuth();
+      if (typeof window !== 'undefined') {
+        window.location.href = '/login';
       }
     }
   },
 }));
-
-export const selectRole = (state: AuthState): UserRole | null => state.user?.role ?? null;

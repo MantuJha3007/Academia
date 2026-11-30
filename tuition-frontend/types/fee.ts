@@ -9,6 +9,7 @@ export interface Fee {
     name: string;
     standard: string;
     subject: string;
+    organizationId?: { _id: string; name: string } | string;
   } | string;
   amount: number;
   dueDate: string;
@@ -27,6 +28,7 @@ export interface ProfitReport {
   totalPayroll: number;
   netProfit: number;
   teacherBreakdown: Array<{
+    teacherId: string;
     teacherName: string;
     grossPay: number;
   }>;
