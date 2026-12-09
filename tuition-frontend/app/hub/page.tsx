@@ -31,12 +31,12 @@ export default function HubPage() {
 
   if (!isInitialized || !isAuthenticated || !user) {
     return (
-      <div className="min-h-screen bg-[#030308] p-8 flex items-center justify-center">
-        <div className="w-full max-w-5xl space-y-6">
-          <Skeleton className="h-20 w-full rounded-2xl" />
+      <div className="min-h-screen bg-background p-8 flex items-center justify-center">
+        <div className="w-full max-w-6xl space-y-6">
+          <Skeleton className="h-20 w-full rounded-xl" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Skeleton className="h-48 rounded-2xl" />
-            <Skeleton className="h-48 rounded-2xl" />
+            <Skeleton className="h-48 rounded-xl" />
+            <Skeleton className="h-48 rounded-xl" />
           </div>
         </div>
       </div>
@@ -49,28 +49,28 @@ export default function HubPage() {
   const studentEnrollments = enrollments.filter((e) => e.role === 'STUDENT');
 
   return (
-    <div className="min-h-screen bg-[#030308] text-white">
+    <div className="min-h-screen bg-background text-foreground">
       {/* Top Navbar */}
-      <header className="border-b border-white/10 bg-black/50 backdrop-blur-xl sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <header className="border-b border-border bg-card/90 backdrop-blur-md sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/20">
-              <GraduationCap className="w-5 h-5 text-white" />
+            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
+              <GraduationCap className="w-5 h-5 text-primary-foreground" />
             </div>
             <span className="font-bold text-lg tracking-tight">Academia Hub</span>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2.5 pr-3 border-r border-white/10">
+            <div className="hidden sm:flex items-center gap-2.5 pr-3 border-r border-border">
               <Avatar className="w-8 h-8">
                 {user.avatar && <AvatarImage src={user.avatar} alt={user.name} />}
-                <AvatarFallback className="bg-violet-500/20 text-violet-300 text-xs">
+                <AvatarFallback className="bg-primary/20 text-primary text-xs">
                   {user.name.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div className="text-right">
                 <p className="text-xs font-semibold leading-none">{user.name}</p>
-                <p className="text-[11px] text-white/40 mt-0.5">{user.email}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{user.email}</p>
               </div>
             </div>
 
@@ -78,7 +78,7 @@ export default function HubPage() {
               variant="ghost"
               size="sm"
               onClick={logoutAll}
-              className="text-xs text-white/50 hover:text-amber-400"
+              className="text-xs text-muted-foreground hover:text-amber-400"
               title="Revoke all sessions across every device"
             >
               <ShieldAlert className="w-3.5 h-3.5 mr-1.5" />
@@ -89,7 +89,7 @@ export default function HubPage() {
               variant="outline"
               size="sm"
               onClick={logout}
-              className="border-white/15 bg-white/5 hover:bg-white/10 text-xs"
+              className="text-xs"
             >
               <LogOut className="w-3.5 h-3.5 mr-1.5" />
               Logout
@@ -98,85 +98,94 @@ export default function HubPage() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-10 space-y-10">
+      <main className="max-w-7xl mx-auto px-6 py-8 space-y-8">
         {/* Welcome + Primary Actions */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-violet-950/50 via-indigo-950/40 to-transparent border border-white/10 rounded-2xl p-6"
         >
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold">Welcome, {user.name}</h1>
-            <p className="text-white/50 text-sm mt-1">
-              Manage your own coaching organizations or open batches where you teach or study.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/join">
-              <Button variant="outline" className="border-white/20 bg-white/5 hover:bg-white/10">
-                <Ticket className="w-4 h-4 mr-2 text-cyan-400" />
-                Join with Invite Code
-              </Button>
-            </Link>
-            <Link href="/org/create">
-              <Button className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-500/20">
-                <Plus className="w-4 h-4 mr-2" />
-                Create Organization
-              </Button>
-            </Link>
-          </div>
+          <Card>
+            <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-bold">Welcome, {user.name}</h1>
+                <p className="text-muted-foreground text-sm mt-1">
+                  Manage your own coaching organizations or open batches where you teach or study.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Link href="/join">
+                  <Button variant="outline">
+                    <Ticket className="w-4 h-4 mr-2 text-blue-500" />
+                    Join with Invite Code
+                  </Button>
+                </Link>
+                <Link href="/org/create">
+                  <Button>
+                    <Plus className="w-4 h-4 mr-2" />
+                    Create Organization
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
         </motion.div>
 
         {/* Pending Requests Alert */}
         {pendingRequests.length > 0 && (
-          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <Clock className="w-5 h-5 text-amber-400 flex-shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-amber-200">
-                  You have {pendingRequests.length} pending batch join request{pendingRequests.length > 1 ? 's' : ''}
-                </p>
-                <p className="text-xs text-amber-300/70">
-                  Waiting for the organization owner to approve your enrollment.
-                </p>
+          <Card className="border-amber-500/30 bg-amber-500/5">
+            <CardContent className="p-4 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-amber-500/10">
+                  <Clock className="w-5 h-5 text-amber-500 flex-shrink-0" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    You have {pendingRequests.length} pending batch join request{pendingRequests.length > 1 ? 's' : ''}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Waiting for the organization owner to approve your enrollment.
+                  </p>
+                </div>
               </div>
-            </div>
-            <Link href="/join">
-              <Button size="sm" variant="outline" className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10">
-                View Status
-              </Button>
-            </Link>
-          </div>
+              <Link href="/join">
+                <Button size="sm" variant="outline" className="border-amber-500/30 text-amber-400 hover:bg-amber-500/10">
+                  View Status
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
         )}
 
         {/* Section 1: My Organizations */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <Building2 className="w-5 h-5 text-violet-400" />
+              <div className="p-2 rounded-lg bg-purple-500/10">
+                <Building2 className="w-4 h-4 text-purple-500" />
+              </div>
               <h2 className="text-xl font-bold">My Organizations (Owner)</h2>
             </div>
-            <Link href="/org/create" className="text-xs text-violet-400 hover:text-violet-300 font-medium">
+            <Link href="/org/create" className="text-xs text-muted-foreground hover:text-foreground font-medium transition-colors">
               + New Organization
             </Link>
           </div>
 
           {orgsLoading && orgList.length === 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}
+              {[1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-xl" />)}
             </div>
           ) : orgList.length === 0 ? (
-            <Card className="bg-white/2 border-white/8 border-dashed">
+            <Card className="border-dashed">
               <CardContent className="py-10 text-center space-y-3">
-                <Building2 className="w-10 h-10 mx-auto text-white/20" />
+                <Building2 className="w-10 h-10 mx-auto text-muted-foreground/40" />
                 <div>
-                  <p className="font-medium text-white/80">You haven&apos;t created an organization yet</p>
-                  <p className="text-xs text-white/40 mt-1">
+                  <p className="font-medium text-foreground">You haven&apos;t created an organization yet</p>
+                  <p className="text-xs text-muted-foreground mt-1">
                     Want to run your own tuition or coaching business? Start one anytime.
                   </p>
                 </div>
                 <Link href="/org/create">
-                  <Button size="sm" className="mt-2 bg-violet-600 hover:bg-violet-700">
+                  <Button size="sm" className="mt-2">
                     <Plus className="w-4 h-4 mr-1.5" /> Create Organization
                   </Button>
                 </Link>
@@ -186,13 +195,13 @@ export default function HubPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {orgList.map((org) => (
                 <Link key={org._id} href={`/org/${org._id}/dashboard`}>
-                  <Card className="h-full bg-white/3 border-white/10 hover:border-violet-500/40 hover:bg-white/5 transition-all cursor-pointer group">
+                  <Card className="h-full hover:border-foreground/25 hover:bg-muted/30 transition-all cursor-pointer group">
                     <CardHeader className="pb-2">
                       <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-lg group-hover:text-violet-300 transition-colors">
+                        <CardTitle className="text-lg group-hover:text-foreground transition-colors">
                           {org.name}
                         </CardTitle>
-                        <Badge className="bg-violet-500/20 text-violet-300 border-violet-500/30">
+                        <Badge variant="outline" className="border-purple-500/30 text-purple-400 bg-purple-500/10">
                           Owner
                         </Badge>
                       </div>
@@ -200,16 +209,16 @@ export default function HubPage() {
                         {org.description || 'Tuition & coaching institute'}
                       </CardDescription>
                     </CardHeader>
-                    <CardContent className="pt-2 flex items-center justify-between text-xs text-white/50">
+                    <CardContent className="pt-2 flex items-center justify-between text-xs text-muted-foreground">
                       <div className="flex items-center gap-3">
                         <span>{org.batchCount ?? 0} batch(es)</span>
                         {org.pendingRequestsCount !== undefined && org.pendingRequestsCount > 0 && (
-                          <Badge variant="outline" className="border-amber-500/40 text-amber-400 bg-amber-500/10">
+                          <Badge variant="outline" className="border-amber-500/30 text-amber-400 bg-amber-500/10">
                             {org.pendingRequestsCount} pending
                           </Badge>
                         )}
                       </div>
-                      <span className="inline-flex items-center gap-1 text-violet-400 font-medium group-hover:translate-x-0.5 transition-transform">
+                      <span className="inline-flex items-center gap-1 text-foreground font-medium group-hover:translate-x-0.5 transition-transform">
                         Open <ArrowRight className="w-3.5 h-3.5" />
                       </span>
                     </CardContent>
@@ -224,27 +233,29 @@ export default function HubPage() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <BookOpen className="w-5 h-5 text-cyan-400" />
+              <div className="p-2 rounded-lg bg-blue-500/10">
+                <BookOpen className="w-4 h-4 text-blue-500" />
+              </div>
               <h2 className="text-xl font-bold">My Enrolled Batches</h2>
             </div>
-            <Link href="/join" className="text-xs text-cyan-400 hover:text-cyan-300 font-medium">
+            <Link href="/join" className="text-xs text-muted-foreground hover:text-foreground font-medium transition-colors">
               + Join with Invite Code
             </Link>
           </div>
 
           {enrollments.length === 0 ? (
-            <Card className="bg-white/2 border-white/8 border-dashed">
+            <Card className="border-dashed">
               <CardContent className="py-10 text-center space-y-3">
-                <Ticket className="w-10 h-10 mx-auto text-white/20" />
+                <Ticket className="w-10 h-10 mx-auto text-muted-foreground/40" />
                 <div>
-                  <p className="font-medium text-white/80">You&apos;re not enrolled in any batch yet</p>
-                  <p className="text-xs text-white/40 mt-1">
+                  <p className="font-medium text-foreground">You&apos;re not enrolled in any batch yet</p>
+                  <p className="text-xs text-muted-foreground mt-1">
                     Ask your institute owner for a batch invite code to join as a Teacher or Student.
                   </p>
                 </div>
                 <Link href="/join">
-                  <Button size="sm" variant="outline" className="mt-2 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10">
-                    <Ticket className="w-4 h-4 mr-1.5" /> Enter Invite Code
+                  <Button size="sm" variant="outline" className="mt-2">
+                    <Ticket className="w-4 h-4 mr-1.5 text-blue-500" /> Enter Invite Code
                   </Button>
                 </Link>
               </CardContent>
@@ -264,13 +275,13 @@ export default function HubPage() {
                         typeof batch.organizationId === 'object' ? batch.organizationId?.name : '';
                       return (
                         <Link key={enrollment._id} href={`/batch/${batch._id}`}>
-                          <Card className="h-full bg-white/3 border-white/10 hover:border-blue-500/40 hover:bg-white/5 transition-all cursor-pointer group">
+                          <Card className="h-full hover:border-blue-500/40 hover:bg-muted/30 transition-all cursor-pointer group">
                             <CardHeader className="pb-2">
                               <div className="flex items-start justify-between gap-2">
-                                <CardTitle className="text-base group-hover:text-blue-300 transition-colors">
+                                <CardTitle className="text-base group-hover:text-blue-400 transition-colors">
                                   {batch.name}
                                 </CardTitle>
-                                <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/30">
+                                <Badge variant="outline" className="border-blue-500/30 text-blue-400 bg-blue-500/10">
                                   Teacher
                                 </Badge>
                               </div>
@@ -278,9 +289,9 @@ export default function HubPage() {
                                 {batch.standard} · {batch.subject}
                               </CardDescription>
                             </CardHeader>
-                            <CardContent className="pt-2 flex items-center justify-between text-xs text-white/50">
+                            <CardContent className="pt-2 flex items-center justify-between text-xs text-muted-foreground">
                               <span className="truncate">{orgName || 'Organization'}</span>
-                              <span className="inline-flex items-center gap-1 text-blue-400 font-medium">
+                              <span className="inline-flex items-center gap-1 text-blue-400 font-medium group-hover:translate-x-0.5 transition-transform">
                                 Open <ArrowRight className="w-3.5 h-3.5" />
                               </span>
                             </CardContent>
@@ -305,13 +316,13 @@ export default function HubPage() {
                         typeof batch.organizationId === 'object' ? batch.organizationId?.name : '';
                       return (
                         <Link key={enrollment._id} href={`/batch/${batch._id}`}>
-                          <Card className="h-full bg-white/3 border-white/10 hover:border-green-500/40 hover:bg-white/5 transition-all cursor-pointer group">
+                          <Card className="h-full hover:border-green-500/40 hover:bg-muted/30 transition-all cursor-pointer group">
                             <CardHeader className="pb-2">
                               <div className="flex items-start justify-between gap-2">
-                                <CardTitle className="text-base group-hover:text-green-300 transition-colors">
+                                <CardTitle className="text-base group-hover:text-green-400 transition-colors">
                                   {batch.name}
                                 </CardTitle>
-                                <Badge className="bg-green-500/20 text-green-300 border-green-500/30">
+                                <Badge variant="outline" className="border-green-500/30 text-green-400 bg-green-500/10">
                                   Student
                                 </Badge>
                               </div>
@@ -319,9 +330,9 @@ export default function HubPage() {
                                 {batch.standard} · {batch.subject}
                               </CardDescription>
                             </CardHeader>
-                            <CardContent className="pt-2 flex items-center justify-between text-xs text-white/50">
+                            <CardContent className="pt-2 flex items-center justify-between text-xs text-muted-foreground">
                               <span className="truncate">{orgName || 'Organization'}</span>
-                              <span className="inline-flex items-center gap-1 text-green-400 font-medium">
+                              <span className="inline-flex items-center gap-1 text-green-400 font-medium group-hover:translate-x-0.5 transition-transform">
                                 Open <ArrowRight className="w-3.5 h-3.5" />
                               </span>
                             </CardContent>

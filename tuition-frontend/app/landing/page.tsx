@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion, useScroll, useTransform, useInView, AnimatePresence } from 'framer-motion';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   GraduationCap, Users, DollarSign, BarChart3, Calendar,
   ChevronDown, ArrowRight, CheckCircle, Star, Zap, Clock,
@@ -17,12 +19,12 @@ const NAV_LINKS = [
 ];
 
 const FEATURES = [
-  { icon: BarChart3, title: 'Financial Dashboard', desc: 'Real-time tracking of fees collected, payroll, and net profit with beautiful charts.', color: 'from-green-500 to-emerald-600', bg: 'bg-green-500/10', text: 'text-green-400' },
-  { icon: Users, title: 'Invite-Code Enrollment', desc: 'Generate unique batch invite codes and approve teachers or students from your dashboard.', color: 'from-blue-500 to-indigo-600', bg: 'bg-blue-500/10', text: 'text-blue-400' },
-  { icon: Clock, title: 'Auto Payroll', desc: 'Teacher salaries auto-calculated from logged lecture hours across each organization.', color: 'from-amber-500 to-orange-600', bg: 'bg-amber-500/10', text: 'text-amber-400' },
-  { icon: DollarSign, title: 'Fee Management', desc: 'Generate monthly, quarterly, or lump-sum dues with one click.', color: 'from-purple-500 to-violet-600', bg: 'bg-purple-500/10', text: 'text-purple-400' },
-  { icon: Calendar, title: 'Leave Tracking', desc: 'Teachers apply for leaves; institute owners approve from a single dashboard.', color: 'from-rose-500 to-pink-600', bg: 'bg-rose-500/10', text: 'text-rose-400' },
-  { icon: Star, title: 'Teacher Reviews', desc: 'Students rate teachers weekly, giving owners quality insights over time.', color: 'from-cyan-500 to-teal-600', bg: 'bg-cyan-500/10', text: 'text-cyan-400' },
+  { icon: BarChart3, title: 'Financial Dashboard', desc: 'Real-time tracking of fees collected, payroll, and net profit with beautiful charts.', bg: 'bg-green-500/10', text: 'text-green-500' },
+  { icon: Users, title: 'Invite-Code Enrollment', desc: 'Generate unique batch invite codes and approve teachers or students from your dashboard.', bg: 'bg-blue-500/10', text: 'text-blue-500' },
+  { icon: Clock, title: 'Auto Payroll', desc: 'Teacher salaries auto-calculated from logged lecture hours across each organization.', bg: 'bg-amber-500/10', text: 'text-amber-500' },
+  { icon: DollarSign, title: 'Fee Management', desc: 'Generate monthly, quarterly, or lump-sum dues with one click.', bg: 'bg-purple-500/10', text: 'text-purple-500' },
+  { icon: Calendar, title: 'Leave Tracking', desc: 'Teachers apply for leaves; institute owners approve from a single dashboard.', bg: 'bg-red-500/10', text: 'text-red-500' },
+  { icon: Star, title: 'Teacher Reviews', desc: 'Students rate teachers weekly, giving owners quality insights over time.', bg: 'bg-emerald-500/10', text: 'text-emerald-500' },
 ];
 
 const STEPS = [
@@ -32,10 +34,10 @@ const STEPS = [
 ];
 
 const STATS = [
-  { value: '500+', label: 'Institutions', icon: Award },
-  { value: '12k+', label: 'Students Tracked', icon: Users },
-  { value: '₹2Cr+', label: 'Fees Managed', icon: DollarSign },
-  { value: '99.9%', label: 'Uptime', icon: Zap },
+  { value: '500+', label: 'Institutions', icon: Award, bg: 'bg-purple-500/10', text: 'text-purple-500' },
+  { value: '12k+', label: 'Students Tracked', icon: Users, bg: 'bg-blue-500/10', text: 'text-blue-500' },
+  { value: '₹2Cr+', label: 'Fees Managed', icon: DollarSign, bg: 'bg-green-500/10', text: 'text-green-500' },
+  { value: '99.9%', label: 'Uptime', icon: Zap, bg: 'bg-amber-500/10', text: 'text-amber-500' },
 ];
 
 const TESTIMONIALS = [
@@ -50,25 +52,15 @@ function Counter({ value }: { value: string }) {
   return <span ref={ref}>{inView ? value : '0'}</span>;
 }
 
-function FloatingOrb({ className, delay = 0 }: { className: string; delay?: number }) {
-  return (
-    <motion.div
-      className={`absolute rounded-full blur-3xl opacity-20 pointer-events-none ${className}`}
-      animate={{ y: [0, -30, 0], x: [0, 15, 0], scale: [1, 1.1, 1] }}
-      transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut', delay }}
-    />
-  );
-}
-
 function FadeIn({ children, className = '', delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, margin: '-80px' });
   return (
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: 40 }}
+      initial={{ opacity: 0, y: 32 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
-      transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
       className={className}
     >
       {children}
@@ -90,19 +82,19 @@ function Navbar() {
     <motion.nav
       initial={{ y: -80, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? 'bg-black/80 backdrop-blur-2xl border-b border-white/10 shadow-2xl'
+          ? 'bg-card/90 backdrop-blur-md border-b border-border shadow-sm'
           : 'bg-transparent'
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
         <Link href="/landing" className="flex items-center gap-2.5 group">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/30 group-hover:shadow-violet-500/50 transition-shadow">
-            <GraduationCap className="w-5 h-5 text-white" />
+          <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
+            <GraduationCap className="w-5 h-5 text-primary-foreground" />
           </div>
-          <span className="font-bold text-lg text-white tracking-tight">Academia</span>
+          <span className="font-bold text-lg text-foreground tracking-tight">Academia</span>
         </Link>
 
         <div className="hidden md:flex items-center gap-1">
@@ -110,7 +102,7 @@ function Navbar() {
             <a
               key={link.label}
               href={link.href}
-              className="px-4 py-2 text-sm text-white/70 hover:text-white rounded-lg hover:bg-white/5 transition-all duration-150 font-medium"
+              className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors font-medium"
             >
               {link.label}
             </a>
@@ -119,31 +111,24 @@ function Navbar() {
 
         <div className="hidden md:flex items-center gap-3">
           <Link href="/register">
-            <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white/80 border border-white/20 rounded-xl hover:border-white/40 hover:bg-white/5 transition-all"
-            >
+            <Button variant="outline" className="rounded-xl gap-2">
               <UserPlus className="w-4 h-4" />
               Register
-            </motion.button>
+            </Button>
           </Link>
 
           <Link href="/login">
-            <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-indigo-600 rounded-xl shadow-lg shadow-violet-500/30 hover:shadow-violet-500/50 transition-all"
-            >
+            <Button className="rounded-xl gap-2 font-semibold">
               <LogIn className="w-4 h-4" />
               Login
-            </motion.button>
+            </Button>
           </Link>
         </div>
 
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="md:hidden p-2 text-white/70 hover:text-white"
+          className="md:hidden p-2 text-muted-foreground hover:text-foreground"
+          aria-label="Toggle navigation"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -155,8 +140,8 @@ function Navbar() {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="md:hidden overflow-hidden bg-black/90 backdrop-blur-2xl border-b border-white/10"
+            transition={{ duration: 0.25 }}
+            className="md:hidden overflow-hidden bg-card border-b border-border"
           >
             <div className="px-6 py-4 space-y-2">
               {NAV_LINKS.map((l) => (
@@ -164,25 +149,21 @@ function Navbar() {
                   key={l.label}
                   href={l.href}
                   onClick={() => setMobileOpen(false)}
-                  className="block px-3 py-2.5 text-sm text-white/70 hover:text-white rounded-lg hover:bg-white/5"
+                  className="block px-3 py-2.5 text-sm text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted"
                 >
                   {l.label}
                 </a>
               ))}
-              <div className="pt-3 border-t border-white/10 flex flex-col gap-2">
-                <Link
-                  href="/register"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-center gap-2 px-3 py-2.5 text-sm text-white/80 border border-white/20 rounded-xl"
-                >
-                  <UserPlus className="w-4 h-4" /> Create Account
+              <div className="pt-3 border-t border-border flex flex-col gap-2">
+                <Link href="/register" onClick={() => setMobileOpen(false)}>
+                  <Button variant="outline" className="w-full rounded-xl gap-2">
+                    <UserPlus className="w-4 h-4" /> Create Account
+                  </Button>
                 </Link>
-                <Link
-                  href="/login"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-indigo-600 rounded-xl"
-                >
-                  <LogIn className="w-4 h-4" /> Sign In
+                <Link href="/login" onClick={() => setMobileOpen(false)}>
+                  <Button className="w-full rounded-xl gap-2 font-medium">
+                    <LogIn className="w-4 h-4" /> Sign In
+                  </Button>
                 </Link>
               </div>
             </div>
@@ -209,14 +190,14 @@ function ParticleField() {
     window.addEventListener('resize', resize);
 
     const particles: { x: number; y: number; vx: number; vy: number; r: number; alpha: number }[] = [];
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 65; i++) {
       particles.push({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        r: Math.random() * 2 + 0.5,
-        alpha: Math.random() * 0.5 + 0.1,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: (Math.random() - 0.5) * 0.35,
+        r: Math.random() * 1.8 + 0.5,
+        alpha: Math.random() * 0.25 + 0.08,
       });
     }
 
@@ -231,7 +212,7 @@ function ParticleField() {
 
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(139, 92, 246, ${p.alpha})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
         ctx.fill();
       });
 
@@ -242,7 +223,7 @@ function ParticleField() {
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(139, 92, 246, ${0.12 * (1 - d / 100)})`;
+            ctx.strokeStyle = `rgba(255, 255, 255, ${0.06 * (1 - d / 100)})`;
             ctx.lineWidth = 0.5;
             ctx.stroke();
           }
@@ -284,9 +265,9 @@ function Typewriter({ words }: { words: string[] }) {
   }, [text, deleting, idx, words]);
 
   return (
-    <span className="bg-gradient-to-r from-violet-400 via-indigo-400 to-cyan-400 bg-clip-text text-transparent">
+    <span className="text-blue-400">
       {text}
-      <span className="animate-pulse">|</span>
+      <span className="animate-pulse text-muted-foreground">|</span>
     </span>
   );
 }
@@ -296,92 +277,80 @@ export default function LandingPage() {
   const progressWidth = useTransform(scrollYProgress, [0, 1], ['0%', '100%']);
 
   return (
-    <div className="min-h-screen bg-[#030308] text-white overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <motion.div
-        className="fixed top-0 left-0 h-0.5 bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-500 z-[60]"
+        className="fixed top-0 left-0 h-0.5 bg-primary z-[60]"
         style={{ width: progressWidth }}
       />
 
       <Navbar />
 
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16">
+      <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16 border-b border-border">
         <ParticleField />
-
-        <FloatingOrb className="w-[600px] h-[600px] bg-violet-600 top-[-100px] left-[-100px]" delay={0} />
-        <FloatingOrb className="w-[400px] h-[400px] bg-indigo-600 bottom-[-50px] right-[-100px]" delay={2} />
-        <FloatingOrb className="w-[300px] h-[300px] bg-cyan-600 top-[30%] right-[20%]" delay={4} />
 
         <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
           <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
+            initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 bg-violet-500/10 border border-violet-500/30 rounded-full text-violet-300 text-sm font-medium mb-8"
+            transition={{ duration: 0.4, delay: 0.15 }}
+            className="inline-flex items-center gap-2 px-4 py-1.5 bg-card border border-border rounded-full text-muted-foreground text-sm font-medium mb-8"
           >
-            <Zap className="w-3.5 h-3.5 fill-violet-400 text-violet-400" />
+            <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
             The Multi-Tenant Tuition ERP — Built for India
           </motion.div>
 
           <motion.h1
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.7, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="text-5xl sm:text-7xl font-extrabold leading-tight tracking-tight mb-6"
           >
             Manage Your
             <br />
             <Typewriter words={['Classes', 'Teachers', 'Payments', 'Institute']} />
             <br />
-            <span className="text-white/90">Effortlessly</span>
+            <span className="text-foreground">Effortlessly</span>
           </motion.h1>
 
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.5 }}
-            className="text-lg sm:text-xl text-white/50 max-w-2xl mx-auto mb-10 leading-relaxed"
+            transition={{ duration: 0.6, delay: 0.4 }}
+            className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed"
           >
             Academia is an all-in-one ERP for tuition institutes — create your own organization,
             invite teachers &amp; students with secure codes, and track attendance, fees, and payroll in real time.
           </motion.p>
 
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.6 }}
+            transition={{ duration: 0.5, delay: 0.5 }}
             className="flex flex-wrap gap-4 justify-center"
           >
             <Link href="/register">
-              <motion.button
-                whileHover={{ scale: 1.04, boxShadow: '0 0 40px rgba(139,92,246,0.5)' }}
-                whileTap={{ scale: 0.97 }}
-                className="flex items-center gap-2.5 px-8 py-4 bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-semibold rounded-2xl shadow-lg shadow-violet-500/30 text-base"
-              >
+              <Button size="lg" className="h-12 px-8 rounded-xl font-semibold text-base gap-2.5">
                 Get Started Free
                 <ArrowRight className="w-4 h-4" />
-              </motion.button>
+              </Button>
             </Link>
             <Link href="/login">
-              <motion.button
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.97 }}
-                className="flex items-center gap-2.5 px-8 py-4 text-white font-semibold rounded-2xl border border-white/15 hover:border-white/30 hover:bg-white/5 transition-all text-base"
-              >
+              <Button size="lg" variant="outline" className="h-12 px-8 rounded-xl font-semibold text-base gap-2.5">
                 <LogIn className="w-4 h-4" />
                 Sign In
-              </motion.button>
+              </Button>
             </Link>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.9 }}
-            className="mt-14 flex flex-wrap items-center justify-center gap-6 text-sm text-white/40"
+            transition={{ delay: 0.75 }}
+            className="mt-14 flex flex-wrap items-center justify-center gap-6 text-sm text-muted-foreground"
           >
             {['Google & Email OTP Auth', 'Invite-Code Approvals', 'Run Multiple Orgs & Roles'].map((item) => (
               <span key={item} className="flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-green-400" />
+                <CheckCircle className="w-4 h-4 text-green-500" />
                 {item}
               </span>
             ))}
@@ -393,66 +362,63 @@ export default function LandingPage() {
           animate={{ y: [0, 8, 0] }}
           transition={{ duration: 2, repeat: Infinity }}
         >
-          <p className="text-xs text-white/30 tracking-widest uppercase">Scroll</p>
-          <ChevronDown className="w-4 h-4 text-white/30" />
+          <p className="text-xs text-muted-foreground/70 tracking-widest uppercase">Scroll</p>
+          <ChevronDown className="w-4 h-4 text-muted-foreground/70" />
         </motion.div>
       </section>
 
-      <section id="features" className="py-28 px-6 relative">
+      <section id="features" className="py-24 px-6">
         <div className="max-w-7xl mx-auto">
           <FadeIn className="text-center mb-16">
-            <span className="text-violet-400 text-sm font-semibold tracking-widest uppercase">Features</span>
+            <span className="text-blue-500 text-sm font-semibold tracking-widest uppercase">Features</span>
             <h2 className="text-4xl sm:text-5xl font-bold mt-3 mb-4">Everything You Need</h2>
-            <p className="text-white/40 text-lg max-w-xl mx-auto">
+            <p className="text-muted-foreground text-lg max-w-xl mx-auto">
               From invite-code enrollment to automated payroll — Academia handles the full lifecycle of your institute.
             </p>
           </FadeIn>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {FEATURES.map((f, i) => (
-              <FadeIn key={f.title} delay={i * 0.08}>
-                <motion.div
-                  whileHover={{ y: -6, scale: 1.02 }}
-                  className="group relative p-6 rounded-2xl border border-white/8 bg-white/3 hover:border-white/15 hover:bg-white/5 transition-all duration-300 cursor-default overflow-hidden"
-                >
-                  <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-br ${f.color} rounded-2xl`} style={{ opacity: 0.04 }} />
-                  <div className={`inline-flex p-3 rounded-xl ${f.bg} mb-4`}>
-                    <f.icon className={`w-6 h-6 ${f.text}`} />
-                  </div>
-                  <h3 className="text-lg font-semibold mb-2">{f.title}</h3>
-                  <p className="text-white/45 text-sm leading-relaxed">{f.desc}</p>
-                </motion.div>
+              <FadeIn key={f.title} delay={i * 0.06}>
+                <Card className="h-full hover:border-foreground/20 transition-all">
+                  <CardContent className="p-6">
+                    <div className={`inline-flex p-3 rounded-xl ${f.bg} mb-4`}>
+                      <f.icon className={`w-6 h-6 ${f.text}`} />
+                    </div>
+                    <h3 className="text-lg font-semibold mb-2">{f.title}</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">{f.desc}</p>
+                  </CardContent>
+                </Card>
               </FadeIn>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="how-it-works" className="py-24 px-6 relative overflow-hidden">
+      <section id="how-it-works" className="py-24 px-6 relative overflow-hidden border-t border-border">
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-violet-500/20 to-transparent" />
+          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-border to-transparent" />
         </div>
 
         <div className="max-w-5xl mx-auto">
           <FadeIn className="text-center mb-16">
-            <span className="text-violet-400 text-sm font-semibold tracking-widest uppercase">Process</span>
+            <span className="text-blue-500 text-sm font-semibold tracking-widest uppercase">Process</span>
             <h2 className="text-4xl sm:text-5xl font-bold mt-3 mb-4">How It Works</h2>
-            <p className="text-white/40 text-lg max-w-xl mx-auto">Up and running in minutes.</p>
+            <p className="text-muted-foreground text-lg max-w-xl mx-auto">Up and running in minutes.</p>
           </FadeIn>
 
           <div className="space-y-12">
             {STEPS.map((s, i) => (
-              <FadeIn key={s.step} delay={i * 0.15}>
+              <FadeIn key={s.step} delay={i * 0.12}>
                 <div className={`flex items-start gap-8 ${i % 2 === 1 ? 'flex-row-reverse text-right' : ''}`}>
-                  <motion.div
-                    whileHover={{ scale: 1.08 }}
-                    className="flex-shrink-0 w-20 h-20 rounded-2xl bg-gradient-to-br from-violet-600/20 to-indigo-600/20 border border-violet-500/20 flex items-center justify-center"
-                  >
-                    <span className="text-2xl font-black text-violet-400">{s.step}</span>
-                  </motion.div>
-                  <div className="flex-1 pt-3">
+                  <div className="flex-shrink-0 w-20 h-20 rounded-xl bg-card border border-border flex items-center justify-center shadow-sm">
+                    <span className="text-2xl font-black text-foreground">{s.step}</span>
+                  </div>
+                  <div className="flex-1 pt-2">
                     <h3 className="text-2xl font-bold mb-2">{s.title}</h3>
-                    <p className="text-white/45 text-base leading-relaxed max-w-md">{s.desc}</p>
+                    <p className={`text-muted-foreground text-base leading-relaxed max-w-md ${i % 2 === 1 ? 'ml-auto' : ''}`}>
+                      {s.desc}
+                    </p>
                   </div>
                 </div>
               </FadeIn>
@@ -461,30 +427,27 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="stats" className="py-24 px-6 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-violet-900/20 via-indigo-900/20 to-cyan-900/20 pointer-events-none" />
-
+      <section id="stats" className="py-24 px-6 bg-muted/20 border-y border-border">
         <div className="max-w-5xl mx-auto">
           <FadeIn className="text-center mb-16">
-            <span className="text-violet-400 text-sm font-semibold tracking-widest uppercase">Impact</span>
+            <span className="text-blue-500 text-sm font-semibold tracking-widest uppercase">Impact</span>
             <h2 className="text-4xl sm:text-5xl font-bold mt-3">Numbers That Speak</h2>
           </FadeIn>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
             {STATS.map((s, i) => (
-              <FadeIn key={s.label} delay={i * 0.1}>
-                <motion.div
-                  whileHover={{ scale: 1.05 }}
-                  className="text-center p-8 rounded-2xl bg-white/3 border border-white/8"
-                >
-                  <div className="inline-flex p-3 bg-violet-500/10 rounded-xl mb-4">
-                    <s.icon className="w-6 h-6 text-violet-400" />
-                  </div>
-                  <p className="text-4xl font-black text-white mb-1">
-                    <Counter value={s.value} />
-                  </p>
-                  <p className="text-white/40 text-sm">{s.label}</p>
-                </motion.div>
+              <FadeIn key={s.label} delay={i * 0.08}>
+                <Card className="text-center hover:border-foreground/20 transition-all">
+                  <CardContent className="p-8">
+                    <div className={`inline-flex p-3 ${s.bg} rounded-xl mb-4`}>
+                      <s.icon className={`w-6 h-6 ${s.text}`} />
+                    </div>
+                    <p className="text-4xl font-black text-foreground mb-1">
+                      <Counter value={s.value} />
+                    </p>
+                    <p className="text-muted-foreground text-sm">{s.label}</p>
+                  </CardContent>
+                </Card>
               </FadeIn>
             ))}
           </div>
@@ -494,33 +457,32 @@ export default function LandingPage() {
       <section id="testimonials" className="py-24 px-6">
         <div className="max-w-6xl mx-auto">
           <FadeIn className="text-center mb-16">
-            <span className="text-violet-400 text-sm font-semibold tracking-widest uppercase">Testimonials</span>
+            <span className="text-blue-500 text-sm font-semibold tracking-widest uppercase">Testimonials</span>
             <h2 className="text-4xl sm:text-5xl font-bold mt-3 mb-4">Loved by Educators</h2>
           </FadeIn>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {TESTIMONIALS.map((t, i) => (
-              <FadeIn key={t.name} delay={i * 0.12}>
-                <motion.div
-                  whileHover={{ y: -5 }}
-                  className="p-6 rounded-2xl bg-white/3 border border-white/8 hover:border-violet-500/20 transition-all"
-                >
-                  <div className="flex gap-1 mb-4">
-                    {[...Array(t.rating)].map((_, j) => (
-                      <Star key={j} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                    ))}
-                  </div>
-                  <p className="text-white/70 text-sm leading-relaxed mb-5">&ldquo;{t.text}&rdquo;</p>
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-bold">
-                      {t.name[0]}
+              <FadeIn key={t.name} delay={i * 0.1}>
+                <Card className="h-full hover:border-foreground/20 transition-all">
+                  <CardContent className="p-6">
+                    <div className="flex gap-1 mb-4">
+                      {[...Array(t.rating)].map((_, j) => (
+                        <Star key={j} className="w-4 h-4 fill-amber-400 text-amber-400" />
+                      ))}
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold">{t.name}</p>
-                      <p className="text-xs text-white/40">{t.role}</p>
+                    <p className="text-foreground/85 text-sm leading-relaxed mb-5">&ldquo;{t.text}&rdquo;</p>
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
+                        {t.name[0]}
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold">{t.name}</p>
+                        <p className="text-xs text-muted-foreground">{t.role}</p>
+                      </div>
                     </div>
-                  </div>
-                </motion.div>
+                  </CardContent>
+                </Card>
               </FadeIn>
             ))}
           </div>
@@ -530,63 +492,48 @@ export default function LandingPage() {
       <section className="py-24 px-6">
         <div className="max-w-4xl mx-auto">
           <FadeIn>
-            <motion.div
-              className="relative rounded-3xl overflow-hidden p-12 text-center"
-              whileHover={{ scale: 1.01 }}
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-violet-900/60 via-indigo-900/60 to-cyan-900/40 border border-violet-500/20 rounded-3xl" />
-              <FloatingOrb className="w-72 h-72 bg-violet-600 -top-20 -left-20" />
-              <FloatingOrb className="w-60 h-60 bg-indigo-600 -bottom-10 -right-10" delay={2} />
-
-              <div className="relative z-10">
+            <Card className="rounded-2xl">
+              <CardContent className="p-10 sm:p-12 text-center">
                 <h2 className="text-4xl sm:text-5xl font-extrabold mb-4">
                   Ready to Modernize<br />Your Institute?
                 </h2>
-                <p className="text-white/50 text-lg mb-8 max-w-lg mx-auto">
+                <p className="text-muted-foreground text-lg mb-8 max-w-lg mx-auto">
                   Start an organization or join a batch with an invite code in seconds.
                 </p>
                 <div className="flex flex-wrap gap-4 justify-center">
                   <Link href="/register">
-                    <motion.button
-                      whileHover={{ scale: 1.05, boxShadow: '0 0 50px rgba(139,92,246,0.6)' }}
-                      whileTap={{ scale: 0.97 }}
-                      className="flex items-center gap-2.5 px-8 py-4 bg-white text-violet-900 font-bold rounded-2xl text-base"
-                    >
+                    <Button size="lg" className="h-12 px-8 rounded-xl font-bold text-base gap-2.5">
                       Create Free Account
                       <ArrowRight className="w-4 h-4" />
-                    </motion.button>
+                    </Button>
                   </Link>
                   <Link href="/login">
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="flex items-center gap-2.5 px-8 py-4 text-white font-semibold rounded-2xl border border-white/20 hover:bg-white/10 transition-all text-base"
-                    >
+                    <Button size="lg" variant="outline" className="h-12 px-8 rounded-xl font-semibold text-base gap-2.5">
                       <LogIn className="w-4 h-4" />
                       Sign In
-                    </motion.button>
+                    </Button>
                   </Link>
                 </div>
-              </div>
-            </motion.div>
+              </CardContent>
+            </Card>
           </FadeIn>
         </div>
       </section>
 
-      <footer className="border-t border-white/8 py-12 px-6">
+      <footer className="border-t border-border py-12 px-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
-                <GraduationCap className="w-4 h-4 text-white" />
+              <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center">
+                <GraduationCap className="w-4 h-4 text-primary-foreground" />
               </div>
-              <span className="font-bold text-white">Academia</span>
+              <span className="font-bold text-foreground">Academia</span>
             </div>
-            <p className="text-white/30 text-sm">© 2026 Academia ERP. All rights reserved.</p>
-            <div className="flex items-center gap-6 text-sm text-white/40">
-              <a href="#features" className="hover:text-white transition-colors">Features</a>
-              <Link href="/login" className="hover:text-white transition-colors">Login</Link>
-              <Link href="/register" className="hover:text-white transition-colors">Register</Link>
+            <p className="text-muted-foreground text-sm">© 2026 Academia ERP. All rights reserved.</p>
+            <div className="flex items-center gap-6 text-sm text-muted-foreground">
+              <a href="#features" className="hover:text-foreground transition-colors">Features</a>
+              <Link href="/login" className="hover:text-foreground transition-colors">Login</Link>
+              <Link href="/register" className="hover:text-foreground transition-colors">Register</Link>
             </div>
           </div>
         </div>
