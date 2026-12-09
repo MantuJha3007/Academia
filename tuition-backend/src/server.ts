@@ -17,10 +17,16 @@ import reviewRoutes from './routes/reviewRoutes';
 import leaveRoutes from './routes/leaveRoutes';
 
 const app = express();
+app.set('trust proxy', 1);
+
+const allowedOrigins = (env.FRONTEND_URL || 'http://localhost:3000')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 // ─── Middleware ───────────────────────────────────────────────
 app.use(cors({
-  origin: env.FRONTEND_URL || 'http://localhost:3000',
+  origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
   credentials: true,
 }));
 app.use(cookieParser());

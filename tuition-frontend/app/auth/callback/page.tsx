@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, Suspense } from 'react';
+import { useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/authStore';
@@ -10,12 +10,17 @@ function AuthCallbackHandler() {
   const router = useRouter();
   const params = useSearchParams();
   const { loginWithToken } = useAuthStore();
+  const handledRef = useRef(false);
 
   useEffect(() => {
+    // Guard against React Strict Mode double-mount wiping ?token= on the 2nd pass
+    if (handledRef.current) return;
+    handledRef.current = true;
+
     const token = params.get('token');
     const error = params.get('error');
 
-    // Remove token from browser URL immediately for security
+    // Remove token from browser URL immediately after capturing it
     if (typeof window !== 'undefined') {
       window.history.replaceState({}, '', '/auth/callback');
     }

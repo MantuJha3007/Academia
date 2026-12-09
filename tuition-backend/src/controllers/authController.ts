@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
@@ -14,13 +15,31 @@ import { getGoogleAuthUrl, getGoogleUser } from '../services/googleAuthService';
 import { AuthRequest } from '../middleware/authMiddleware';
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
+const PRIMARY_FRONTEND_URL = (env.FRONTEND_URL || 'http://localhost:3000')
+  .split(',')[0]
+  .trim()
+  .replace(/\/+$/, '');
+
+const getClearCookieOptions = () => {
+  const isProd = env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+    path: '/',
+  };
+};
 
 const getCookieOptions = () => ({
-  httpOnly: true,
-  secure: env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
+  ...getClearCookieOptions(),
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 });
+
+const signRefreshToken = (userId: string): string =>
+  jwt.sign({ userId, jti: crypto.randomUUID() }, env.JWT_SECRET, { expiresIn: '7d' });
+
+const signAccessToken = (userId: string, email: string, sessionId: string): string =>
+  jwt.sign({ userId, email, sessionId }, env.JWT_SECRET, { expiresIn: '15m' });
 
 // ─── POST /api/auth/register ────────────────────────────────────────────────
 export const register = async (req: Request, res: Response): Promise<void> => {
@@ -181,11 +200,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const refreshToken = jwt.sign(
-      { userId: user._id.toString() },
-      env.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+    const refreshToken = signRefreshToken(user._id.toString());
     const refreshTokenHash = hashToken(refreshToken);
 
     const session = await Session.create({
@@ -196,15 +211,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       loginMethod: 'local',
     });
 
-    const accessToken = jwt.sign(
-      {
-        userId: user._id.toString(),
-        email: user.email,
-        sessionId: session._id.toString(),
-      },
-      env.JWT_SECRET,
-      { expiresIn: '15m' }
-    );
+    const accessToken = signAccessToken(user._id.toString(), user.email, session._id.toString());
 
     res.cookie(REFRESH_COOKIE_NAME, refreshToken, getCookieOptions());
 
@@ -244,7 +251,7 @@ export const googleAuth = async (_req: Request, res: Response): Promise<void> =>
 export const googleCallback = async (req: Request, res: Response): Promise<void> => {
   const code = req.query.code as string;
   if (!code) {
-    res.redirect(`${env.FRONTEND_URL}/login?error=Google authentication failed`);
+    res.redirect(`${PRIMARY_FRONTEND_URL}/login?error=Google authentication failed`);
     return;
   }
 
@@ -288,11 +295,7 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
       });
     }
 
-    const refreshToken = jwt.sign(
-      { userId: user._id.toString() },
-      env.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+    const refreshToken = signRefreshToken(user._id.toString());
     const refreshTokenHash = hashToken(refreshToken);
 
     const session = await Session.create({
@@ -303,21 +306,13 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
       loginMethod: 'google',
     });
 
-    const accessToken = jwt.sign(
-      {
-        userId: user._id.toString(),
-        email: user.email,
-        sessionId: session._id.toString(),
-      },
-      env.JWT_SECRET,
-      { expiresIn: '15m' }
-    );
+    const accessToken = signAccessToken(user._id.toString(), user.email, session._id.toString());
 
     res.cookie(REFRESH_COOKIE_NAME, refreshToken, getCookieOptions());
-    res.redirect(`${env.FRONTEND_URL}/auth/callback?token=${accessToken}`);
+    res.redirect(`${PRIMARY_FRONTEND_URL}/auth/callback?token=${accessToken}`);
   } catch (err) {
     console.error('Google OAuth callback error:', err);
-    res.redirect(`${env.FRONTEND_URL}/login?error=Google login failed`);
+    res.redirect(`${PRIMARY_FRONTEND_URL}/login?error=Google login failed`);
   }
 };
 
@@ -352,25 +347,13 @@ export const refreshToken = async (req: Request, res: Response): Promise<void> =
     }
 
     // Refresh token rotation
-    const newRefreshToken = jwt.sign(
-      { userId: user._id.toString() },
-      env.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+    const newRefreshToken = signRefreshToken(user._id.toString());
     const newRefreshTokenHash = hashToken(newRefreshToken);
 
     session.refreshTokenHash = newRefreshTokenHash;
     await session.save();
 
-    const newAccessToken = jwt.sign(
-      {
-        userId: user._id.toString(),
-        email: user.email,
-        sessionId: session._id.toString(),
-      },
-      env.JWT_SECRET,
-      { expiresIn: '15m' }
-    );
+    const newAccessToken = signAccessToken(user._id.toString(), user.email, session._id.toString());
 
     res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, getCookieOptions());
 
@@ -433,7 +416,7 @@ export const logout = async (req: Request, res: Response): Promise<void> => {
       await Session.findOneAndUpdate({ refreshTokenHash: tokenHash }, { revoked: true });
     }
 
-    res.clearCookie(REFRESH_COOKIE_NAME, getCookieOptions());
+    res.clearCookie(REFRESH_COOKIE_NAME, getClearCookieOptions());
     sendSuccess(res, null, 'Logged out successfully');
   } catch (err) {
     console.error('Logout error:', err);
@@ -462,7 +445,7 @@ export const logoutAll = async (req: AuthRequest, res: Response): Promise<void> 
       await Session.updateMany({ userId, revoked: false }, { revoked: true });
     }
 
-    res.clearCookie(REFRESH_COOKIE_NAME, getCookieOptions());
+    res.clearCookie(REFRESH_COOKIE_NAME, getClearCookieOptions());
     sendSuccess(res, null, 'Logged out from all devices successfully');
   } catch (err) {
     console.error('Logout all error:', err);

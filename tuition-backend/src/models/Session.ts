@@ -17,8 +17,8 @@ const sessionSchema = new Schema<ISession>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     refreshTokenHash: { type: String, required: true },
-    ip: { type: String, required: true },
-    userAgent: { type: String, required: true },
+    ip: { type: String, default: '' },
+    userAgent: { type: String, default: '' },
     loginMethod: { type: String, enum: ['local', 'google'], required: true },
     revoked: { type: Boolean, default: false },
   },

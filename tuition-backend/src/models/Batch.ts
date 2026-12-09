@@ -40,6 +40,5 @@ const batchSchema = new Schema<IBatch>(
 );
 
 batchSchema.index({ organizationId: 1 });
-batchSchema.index({ inviteCode: 1 }, { unique: true });
 
 export default mongoose.model<IBatch>('Batch', batchSchema);

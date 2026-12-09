@@ -14,12 +14,6 @@ import { GraduationCap, Eye, EyeOff, Loader2, ArrowLeft, MailCheck } from 'lucid
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Owner', email: 'owner@academia.com', password: 'owner123' },
-  { label: 'Teacher', email: 'priya@academia.com', password: 'teacher123' },
-  { label: 'Student', email: 'aarav@academia.com', password: 'student123' },
-];
-
 function GoogleIcon() {
   return (
     <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -224,28 +218,6 @@ function LoginForm() {
               </Button>
             </motion.div>
           </form>
-
-          {/* Seed Demo Quick-fill */}
-          <div className="mt-5 p-3.5 bg-violet-500/8 border border-violet-500/20 rounded-xl">
-            <p className="text-xs font-semibold text-violet-300 uppercase tracking-wide mb-2">
-              Demo Accounts (Seeded)
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword(acc.password);
-                  }}
-                  className="text-xs px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/75 transition-colors"
-                >
-                  {acc.label}
-                </button>
-              ))}
-            </div>
-          </div>
 
           <p className="text-center text-white/40 text-sm mt-5">
             Don&apos;t have an account?{' '}
